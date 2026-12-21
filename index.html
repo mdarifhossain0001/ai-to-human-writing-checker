@@ -54,7 +54,7 @@ body{
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
 }
 .wrap{position:relative;max-width:1160px;margin:0 auto;padding:34px 20px 72px}
-button{font:inherit;cursor:pointer;min-height:42px;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;min-height:42px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 ::selection{background:var(--chip);color:var(--chip-ink)}
 
@@ -92,13 +92,16 @@ h1 em{font-style:normal;background:linear-gradient(92deg,var(--accent),var(--acc
 .modehint{color:var(--muted);font-size:13.5px;line-height:1.55;margin:11px 2px 0;font-weight:500}
 
 /* ---------- Input ---------- */
-textarea{width:100%;min-height:262px;resize:vertical;margin-top:14px;border:1.5px solid var(--line);border-radius:16px;background:var(--surface2);color:var(--ink);padding:17px;font:500 16px/1.65 "Manrope",system-ui,sans-serif;transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
+textarea{width:100%;min-height:262px;resize:vertical;margin-top:14px;border:1.5px solid var(--line);border-radius:16px;background:var(--surface2);color:var(--ink);padding:17px;font:500 16px/1.65 "Manrope",system-ui,sans-serif;transition:border-color .15s ease,box-shadow .15s ease,background .15s ease;-webkit-user-select:text;user-select:text}
 textarea::placeholder{color:var(--faint)}
 textarea:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent)}
 .inputbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:11px;color:var(--faint);font-size:12.5px;font-family:"IBM Plex Mono",monospace;align-items:center}
 .inputbar .tools{display:flex;gap:4px;flex-wrap:wrap}
-.linkbtn{border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;padding:6px 9px;min-height:34px;border-radius:8px;font-family:"Manrope",sans-serif;transition:background .15s ease}
-.linkbtn:hover{background:var(--chip)}
+.linkbtn{border:1px solid var(--line);background:var(--surface2);color:var(--accent);font-weight:800;font-size:13.5px;padding:9px 18px;min-height:42px;border-radius:999px;font-family:"Manrope",sans-serif;transition:background .15s ease,border-color .15s ease}
+.linkbtn:hover{background:var(--chip);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.linkbtn:active{background:var(--chip)}
+.pasteHelp{margin:12px 0 0;background:var(--chip);color:var(--chip-ink);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:13px;padding:12px 15px;font-size:13.5px;font-weight:700;line-height:1.6}
+.pasteHelp[hidden]{display:none}
 
 /* ---------- Rule toggles ---------- */
 .toggles{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
@@ -282,6 +285,7 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
           <button class="linkbtn" id="clearBtn" type="button">Clear</button>
         </span>
       </div>
+      <p class="pasteHelp" id="pasteHelp" role="status" aria-live="polite" hidden></p>
 
       <div class="actions convertTop">
         <button class="btn primary" id="convertBtn" type="button">Convert to human writing</button>
@@ -444,9 +448,13 @@ function protect(text){
   var store = [];
   function keep(m){
     store.push(m);
-    /* Index as letters so the number pass never eats the placeholder. */
+    /* Index as letters so the number pass never eats the placeholder.
+       The z wrap matters: a bare code can spell a real word ("i" for
+       index 8) and a later pass would rewrite it ("i" to "I"), so the
+       placeholder would never restore and would show as a broken box.
+       Wrapped codes like "ziz" match no word rule in the humanizer. */
     var code = String(store.length - 1).split("").map(function(d){ return "abcdefghij"[+d]; }).join("");
-    return "\uE000" + code + "\uE001";
+    return "\uE000z" + code + "z\uE001";
   }
   var out = text
     .replace(/"[^"\n]{2,}"|“[^”\n]{2,}”|‘[^’\n]{2,}’/g, keep)
@@ -471,7 +479,7 @@ function protect(text){
   return { text:out, store:store };
 }
 function restore(text, store){
-  return text.replace(/\uE000([a-j]+)\uE001/g, function(_, code){
+  return text.replace(/\uE000z([a-j]+)z\uE001/g, function(_, code){
     var i = code.split("").map(function(c){ return "abcdefghij".indexOf(c); }).join("");
     return store[+i];
   });
@@ -792,9 +800,86 @@ function matchCase(replacement, original){
   }
   return replacement;
 }
-function stripEmoji(text){
-  return text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,"");
+/* Clean every emoji and broken symbol out of the text so converted
+   versions never show tofu boxes. Runs on the raw text before tokens
+   are protected and again on the finished text, so symbols hiding
+   inside quotes or links are cleaned too. Real writing stays: letters
+   in any language, numbers, mentions, hashtags, cashtags, links and
+   plain punctuation. Fancy unicode letters become plain letters. */
+function cleanSymbols(text){
+  if(!text) return text;
+  var out = String(text);
+  try { out = out.normalize("NFKC"); } catch(e){}
+  /* Drop unpaired surrogates, which always render as broken boxes. */
+  var kept = "";
+  for(var i = 0; i < out.length; i++){
+    var c = out.charCodeAt(i);
+    if(c >= 0xD800 && c <= 0xDBFF){
+      var next = i + 1 < out.length ? out.charCodeAt(i + 1) : 0;
+      if(next >= 0xDC00 && next <= 0xDFFF){ kept += out.charAt(i) + out.charAt(i + 1); i++; }
+    } else if(c < 0xDC00 || c > 0xDFFF){
+      kept += out.charAt(i);
+    }
+  }
+  out = kept
+    /* Leftover placeholders from older broken conversions, private use
+       characters and the replacement character itself. */
+    .replace(/\uE000z?[a-zA-Z]*z?\uE001/g, " ")
+    .replace(/[\uE000-\uF8FF\uFFF0-\uFFFF]/g, "")
+    /* Control and invisible characters. Zero width joiners stay, they
+       shape Bangla letters and never show as boxes. */
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, "")
+    .replace(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, " ")
+    /* Curly quotes become plain quotes so contractions still match. */
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    /* Symbols with a plain meaning become plain words or marks. */
+    .replace(/[\u2192\u21D2\u21E8\u279C\u2794\u27A4\u27F6\u279D\u279F\u2B95]/g, " to ")
+    .replace(/[\u2190\u21D0\u27F5\u2B05]/g, " from ")
+    .replace(/\u2191/g, " up ").replace(/\u2193/g, " down ")
+    .replace(/\u00D7/g, " x ").replace(/\u00F7/g, "/").replace(/\u2212/g, "-")
+    .replace(/\u2248/g, "about ").replace(/\u2260/g, "is not ")
+    .replace(/\u2264/g, "<=").replace(/\u2265/g, ">=")
+    .replace(/\u221E/g, "infinity").replace(/\u2026/g, "...")
+    .replace(/~(?=\d)/g, "about ")
+    .replace(/(\d)\s*\*\s*(\d)/g, "$1 x $2")
+    .replace(/<\/?[A-Za-z][^>]*>/g, " ")
+    /* Emoji, pictographs, flags, skin tones, keycaps, tags and every
+       decorative symbol block: stars, checks, boxes, blocks, shapes,
+       dingbats, arrows and math ornaments. */
+    .replace(/[\u{1F000}-\u{1FFFF}\u{E0000}-\u{E0FFF}]/gu, "")
+    .replace(/[\u2100-\u214F\u2150-\u218F\u2190-\u21FF\u2200-\u22FF\u2300-\u23FF\u2400-\u24FF\u2500-\u27FF\u2900-\u2BFF\u2E00-\u2E7F]/g, "")
+    .replace(/[\u2030-\u205F\u20D0-\u20FF\uFE00-\uFE0F\uFE20-\uFE2F\u3030\u303D\u3200-\u32FF\u3300-\u33FF]/g, "")
+    .replace(/[\u00A9\u00AE\u2122\u2020\u2021]/g, "")
+    /* Bullets and separators become plain spacing. */
+    .replace(/[\u2022\u00B7\u2027\u30FB]/g, " ")
+    .replace(/\s[|]\s/g, " ")
+    .replace(/[`~]/g, "")
+    .replace(/\*/g, "")
+    /* Joiners left behind by removed emoji go too, unless they shape
+       Bangla, Arabic or Indic letters on both sides. */
+    .replace(/[\u200C\u200D]/g, function(m, offset, whole){
+      function script(c){
+        return (c >= 0x0900 && c <= 0x0D7F) || (c >= 0x0600 && c <= 0x06FF) ||
+               (c >= 0x0750 && c <= 0x077F) || (c >= 0x08A0 && c <= 0x08FF);
+      }
+      return script(whole.charCodeAt(offset - 1)) && script(whole.charCodeAt(offset + 1)) ? m : "";
+    })
+    /* Orphan combining marks left behind by a removed symbol. */
+    .replace(/(^|[\s.!?,;:])[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF]+/g, "$1")
+    /* Tidy the gaps removal leaves behind. */
+    .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, "")
+    .replace(/^[ \t]*[-=*_~#]{3,}[ \t]*$/gm, "")
+    .replace(/[ ]{2,}/g, " ")
+    .replace(/ +([.!?,;:])/g, "$1")
+    .replace(/([.!?])\1+/g, "$1")
+    .replace(/([,;:])\1+/g, "$1")
+    .replace(/(^|\n)[ ]*[.,;:!?]+(?=[ ]|\n|$)/g, "$1")
+    .replace(/[ ]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+  return out.trim();
 }
+function stripEmoji(text){ return cleanSymbols(text); }
 function capitalizeSentences(text){
   return text.replace(/(^\s*[a-z])|([.!?]\s+[a-z])|(\n\s*[a-z])/g, function(m){
     return m.toUpperCase();
@@ -1013,16 +1098,17 @@ function humanize(raw, variant, override){
   if(voice && voice.contractionRate > 0.25 && contractMode === "natural") contractMode = "always";
   var lang = detectLanguage(raw);
   var comment = (opts.mode || state.mode) === "comment";
-  var p = protect(raw.trim());
+  /* Clean first, protect second: emoji and broken symbols are gone
+     before placeholders exist, so cleaning can never eat a placeholder
+     and no symbol can hide inside a protected token. */
+  var p = protect(cleanSymbols(raw.trim()));
   var text = p.text;
-
-  if(opts.emoji || comment) text = stripEmoji(text);
 
   /* Comment mode writes symbols out as words. Numbers stay exact. */
   if(comment){
-    text = text.replace(/(\uE000[a-j]+\uE001)%/g,"$1 percent")
+    text = text.replace(/(\uE000z[a-j]+z\uE001)%/g,"$1 percent")
                .replace(/%/g," percent")
-               .replace(/\$\s?(\uE000[a-j]+\uE001)/g,"$1 dollars")
+               .replace(/\$\s?(\uE000z[a-j]+z\uE001)/g,"$1 dollars")
                .replace(/\$/g," dollars ")
                .replace(/&/g," and ")
                .replace(/\+/g," plus ")
@@ -1112,7 +1198,7 @@ function humanize(raw, variant, override){
     if(voice && voice.avgSentence) limit = Math.round((limit + Math.max(10, Math.min(24, voice.avgSentence))) / 2);
     limit = Math.max(9, limit);
     var paragraphs = text.split(/\n{2,}/).map(function(para){
-      var sents = para.match(/[^.!?\n]+[.!?]+|[^.!?\n]+$/g) || [para];
+      var sents = para.match(/[^.!?\n]+[.!?]+|[^.!?\n]+(?=\n|$)/g) || [para];
       var out = [];
       sents.forEach(function(s){
         s = s.trim();
@@ -1175,6 +1261,9 @@ function humanize(raw, variant, override){
              .replace(/([.!?])\1+/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
   text = capitalizeSentences(text);
   text = restore(text, p.store);
+  /* Final clean catches symbols that were inside protected quotes or
+     links, and any placeholder that somehow did not restore. */
+  text = cleanSymbols(text);
 
   if(comment) text = finishComment(text, variant);
   return text;
@@ -1226,7 +1315,7 @@ function ruleCheck(input, output){
     preserved: missing.length === 0, missing: missing,
     commas: (bare.match(/,/g) || []).length,
     underscores: (bare.match(/_/g) || []).length,
-    emoji: (output.match(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length
+    emoji: (output.match(/[\u{1F000}-\u{1FFFF}\u{2300}-\u{27FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{FFFD}]/gu) || []).length
   };
 }
 
@@ -1234,9 +1323,9 @@ function ruleCheck(input, output){
 function esc(s){
   return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
-function toast(msg){
+function toast(msg, duration){
   var t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(t._timer); t._timer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+  clearTimeout(t._timer); t._timer = setTimeout(function(){ t.classList.remove("show"); }, duration || 2400);
 }
 function copyText(text, msg){
   function done(){ toast(msg || "Copied. Ready to paste."); }
@@ -1349,7 +1438,7 @@ function renderReport(r){
 
   $("sentences").innerHTML = r.sentences.map(function(s, i){
     var cls = s.score >= 75 ? "" : (s.score >= 55 ? " mid" : " low");
-    return '<li><span class="dot' + cls + '">' + s.score + '</span><span class="sentBody">' + esc(s.text) +
+    return '<li><span class="dot' + cls + '">' + s.score + '</span><span class="sentBody">' + esc(cleanSymbols(s.text)) +
       (s.reasons.length ? "<small>" + esc(s.reasons.join(" · ")) + "</small>" : "<small>Reads natural.</small>") +
       '</span><button class="fixBtn" type="button" data-fix="' + i + '">Fix this line</button></li>';
   }).join("");
@@ -1485,24 +1574,6 @@ function renderVersions(){
     var wc = wordsOf(ver.text).length;
     var meta = [];
     meta.push(wc + " words · " + ver.text.length + " characters");
-    if(state.mode === "xpost"){
-      meta.push(ver.text.length <= 280
-        ? '<span class="ok">Fits X · ' + (280 - ver.text.length) + " left</span>"
-        : '<span class="over">' + (ver.text.length - 280) + " over the X limit</span>");
-    }
-    if(state.mode === "comment"){
-      var t = state.sub === "manual" ? "8 to 10" : "15 to 20";
-      meta.push(wc + " words · target " + t);
-      if(wordsOf(raw).length > (state.sub === "manual" ? 10 : 20)){
-        meta.push('<span class="over">Trimmed to fit. Check the meaning before posting.</span>');
-      }
-    }
-    meta.push(ver.rules.preserved
-      ? '<span class="ok">Exact text preserved</span>'
-      : '<span class="over">Check: ' + esc(ver.rules.missing.join(", ")) + "</span>");
-    meta.push(ver.safety.ok
-      ? '<span class="ok">Grammar and meaning check passed</span>'
-      : '<span class="over">' + esc(ver.safety.warnings.join(" ")) + "</span>");
     var ruleBits = [];
     if($("ruleComma").checked) ruleBits.push(ver.rules.commas + " commas");
     if($("ruleUnderscore").checked) ruleBits.push(ver.rules.underscores + " underscores");
@@ -1515,7 +1586,7 @@ function renderVersions(){
       "<header><h3>" + ver.name + (i === 0 ? " · best" : "") + '</h3>' +
       '<span class="pill">' + ver.report.score + " human</span></header>" +
       '<div class="text" contenteditable="true" spellcheck="false" data-edit="' + i + '" aria-label="Editable human version">' + esc(ver.text) + "</div>" +
-      (ver.showDiff ? '<div class="diff">' + wordDiff(raw, ver.text) + "</div>" : "") +
+      (ver.showDiff ? '<div class="diff">' + wordDiff(cleanSymbols(raw), ver.text) + "</div>" : "") +
       '<div class="meta">' + meta.join("<br>") + "</div>" +
       '<div class="rowBtns">' +
       '<button class="btn primary" type="button" data-copy="' + i + '">Copy</button>' +
@@ -1607,7 +1678,7 @@ function renderSentenceFix(){
   var safety = safetyCheck(f.original, f.fixed);
   box.innerHTML = '<div class="sentenceFix"><h4>Fix for line ' + (f.index + 1) +
     ' · score ' + f.beforeScore + ' to ' + f.afterScore + '</h4>' +
-    '<div class="diff">' + wordDiff(f.original, f.fixed) + "</div>" +
+    '<div class="diff">' + wordDiff(cleanSymbols(f.original), f.fixed) + "</div>" +
     '<p class="toolNote">' + (safety.ok
       ? "Grammar and meaning check passed. Exact names, numbers and quotes stayed put."
       : esc(safety.warnings.join(" "))) + "</p>" +
@@ -1650,21 +1721,113 @@ $("sentences").addEventListener("click", function(e){
 });
 
 /* ---------- Input tools ---------- */
+function showPasteHelp(msg){
+  var help = $("pasteHelp");
+  help.textContent = msg;
+  help.hidden = false;
+}
+function hidePasteHelp(){ $("pasteHelp").hidden = true; }
 $("clearBtn").addEventListener("click", function(){
   $("input").value = "";
   $("versionsCard").classList.remove("show");
   state.versions = [];
+  hidePasteHelp();
   updateLive(); $("input").focus();
 });
+/* Paste has to survive mobile browsers. Many of them block clipboard
+   reading inside an embedded page, so the button tries every route:
+   the old execCommand paste while the tap is still fresh, then the
+   clipboard API, then a clear long press fallback with the box already
+   focused and selected so Paste replaces whatever is there. */
 $("pasteBtn").addEventListener("click", function(){
-  if(navigator.clipboard && navigator.clipboard.readText){
-    navigator.clipboard.readText().then(function(t){
-      if(t){ $("input").value = t; updateLive(); toast("Pasted."); }
-      else toast("Clipboard is empty.");
-    }, function(){ toast("Paste is blocked here. Press and hold the box and paste by hand."); $("input").focus(); });
-  } else {
-    toast("Press and hold the box and paste by hand."); $("input").focus();
+  var input = $("input");
+  function applyPasted(t){
+    input.value = t;
+    hidePasteHelp();
+    updateLive();
+    toast("Pasted.");
+    input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch(e){}
   }
+  function longPressFallback(emptyClipboard){
+    input.focus();
+    try { input.select(); } catch(e){}
+    showPasteHelp(emptyClipboard
+      ? "Clipboard looks empty or blocked. Copy your text again, then tap and hold inside the text box above and tap Paste."
+      : input.value.trim()
+        ? "This browser blocked the Paste button. Tap and hold inside the text box above, then tap Paste. It will replace the text there."
+        : "This browser blocked the Paste button. Tap and hold inside the empty text box above, then tap Paste.");
+    toast("Tap and hold inside the box, then tap Paste.", 4500);
+    try { input.scrollIntoView({ behavior:"smooth", block:"center" }); } catch(e){}
+  }
+  /* Focus and select right away, inside the tap, so the keyboard opens
+     on mobile and a long press paste replaces the old text. */
+  input.focus();
+  try { input.select(); } catch(e){}
+  var before = input.value;
+  var execOk = false;
+  try { execOk = !!(document.execCommand && document.execCommand("paste")); } catch(e){ execOk = false; }
+  if(execOk && input.value && input.value !== before){
+    hidePasteHelp();
+    updateLive();
+    toast("Pasted.");
+    return;
+  }
+  /* execCommand may have cleared the selection. Put it back. */
+  input.focus();
+  try { input.select(); } catch(e){}
+  if(navigator.clipboard && navigator.clipboard.readText){
+    var reading;
+    try { reading = navigator.clipboard.readText(); } catch(e){ reading = null; }
+    if(reading && reading.then){
+      reading.then(function(t){
+        if(t && t.trim()) applyPasted(t);
+        else longPressFallback(true);
+      }, function(){ longPressFallback(false); });
+      return;
+    }
+  }
+  if(navigator.clipboard && navigator.clipboard.read){
+    var readingItems;
+    try { readingItems = navigator.clipboard.read(); } catch(e){ readingItems = null; }
+    if(readingItems && readingItems.then){
+      readingItems.then(function(items){
+        var item = null;
+        for(var i = 0; i < items.length; i++){
+          if(items[i].types && items[i].types.indexOf("text/plain") > -1){ item = items[i]; break; }
+        }
+        if(!item){ longPressFallback(true); return; }
+        item.getType("text/plain").then(function(blob){
+          if(blob.text){
+            blob.text().then(function(t){
+              if(t && t.trim()) applyPasted(t);
+              else longPressFallback(true);
+            }, function(){ longPressFallback(false); });
+          } else {
+            var reader = new FileReader();
+            reader.onload = function(){
+              var t = String(reader.result || "");
+              if(t.trim()) applyPasted(t);
+              else longPressFallback(true);
+            };
+            reader.onerror = function(){ longPressFallback(false); };
+            reader.readAsText(blob);
+          }
+        }, function(){ longPressFallback(false); });
+      }, function(){ longPressFallback(false); });
+      return;
+    }
+  }
+  longPressFallback(false);
+});
+/* A long press paste inside the box always works. Confirm it, clear
+   the help note and refresh the report. */
+$("input").addEventListener("paste", function(){
+  hidePasteHelp();
+  setTimeout(function(){ updateLive(); toast("Pasted."); }, 0);
+});
+$("input").addEventListener("input", function(){
+  if($("input").value.trim()) hidePasteHelp();
 });
 
 /* ---------- Saved on this device: settings, banned words, voice, history ---------- */
@@ -1771,7 +1934,7 @@ function learnVoice(text){
   return {
     avgSentence: Math.round(avg * 10) / 10,
     contractionRate: sentences.length ? Math.round(contractions / sentences.length * 100) / 100 : 0,
-    emojiPer100: words.length ? Math.round((text.match(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length / words.length * 1000) / 10 : 0,
+    emojiPer100: words.length ? Math.round((text.match(/[\u{1F000}-\u{1FFFF}\u{2300}-\u{27FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{FFFD}]/gu) || []).length / words.length * 1000) / 10 : 0,
     commasPerSentence: sentences.length ? Math.round((text.match(/,/g) || []).length / sentences.length * 100) / 100 : 0,
     questions: (text.match(/\?/g) || []).length,
     topStarters: topStarters, favWords: favWords, opener: opener,
@@ -1828,7 +1991,7 @@ function renderHistory(){
   box.innerHTML = state.history.map(function(h, i){
     var when = new Date(h.t).toLocaleString([], { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" });
     return "<li><span>" + esc(when) + " · " + esc(MODE_NAMES[h.mode] || h.mode) +
-      " · " + h.score + " human · " + esc(h.original.slice(0, 60)) + "</span>" +
+      " · " + h.score + " human · " + esc(cleanSymbols(h.original).slice(0, 60)) + "</span>" +
       '<button class="linkbtn" type="button" data-hist="' + i + '">Load</button></li>';
   }).join("");
 }
