@@ -55,15 +55,9 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid va
 h1{font-family:"Sora",system-ui,sans-serif;font-size:clamp(34px,6vw,58px);line-height:1.02;letter-spacing:-.03em;margin:16px 0 12px;max-width:680px}
 h1 em{font-style:normal;color:var(--accent)}
 .lede{color:var(--muted);font-size:17px;line-height:1.55;max-width:620px;margin:0}
-.download{flex:none;text-align:right}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:700;font-size:14px;transition:transform .12s ease,border-color .12s ease}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-size:15px;padding:12px 22px}
-.btn.lime{background:var(--lime);color:#16240a;border-color:transparent}
-@media (prefers-color-scheme:light){.btn.lime{color:#fff}}
-.download small{display:block;color:var(--muted);margin-top:8px;font-size:12px;max-width:230px;line-height:1.45}
-.note{margin-top:22px;display:flex;gap:10px;align-items:flex-start;background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:13px 16px;font-size:14px;line-height:1.5}
-.note b{white-space:nowrap}
 
 /* Layout */
 .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-top:18px;align-items:start}
@@ -146,14 +140,6 @@ textarea::placeholder{color:var(--muted)}
 .version .rowBtns .btn{flex:1;padding:9px 8px;font-size:13px}
 .ok{color:var(--good)} .over{color:var(--bad)}
 
-/* Deploy */
-.deploy{margin-top:18px}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
-@media (max-width:760px){.steps{grid-template-columns:1fr}}
-.step{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:15px;line-height:1.55;font-size:14px}
-.step b.num{display:flex;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);align-items:center;justify-content:center;font-family:"Sora",sans-serif;margin-bottom:10px}
-.step p{margin:0;color:var(--muted)}
-.step p b{color:var(--ink)}
 footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px;text-align:center}
 .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:all .25s ease;z-index:20;max-width:calc(100vw - 32px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -163,20 +149,11 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px;text-al
 <div class="wrap">
   <header class="top">
     <div>
-      <span class="badge"><i></i> Static version · Netlify ready</span>
+      <span class="badge"><i></i> Free human writing tool</span>
       <h1>Make AI text sound <em>human.</em></h1>
       <p class="lede">Paste a post, check how AI it sounds, then convert it into natural human writing. Your language never changes. Mentions, links, hashtags and numbers stay exact.</p>
     </div>
-    <div class="download">
-      <button class="btn lime" id="downloadBtn" type="button">Download for Netlify</button>
-      <small>One single HTML file. No server, no database, no build step.</small>
-    </div>
   </header>
-
-  <div class="note" role="note">
-    <b>Static version</b>
-    <span>This page converts with built-in rules inside your browser. Nothing is sent anywhere and history is not saved, so a refresh clears everything.</span>
-  </div>
 
   <main class="grid">
     <section class="card" aria-label="Your text">
@@ -271,15 +248,6 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px;text-al
     </div>
     <p class="modehint" id="versionsNote" style="margin:0 0 14px"></p>
     <div class="versionGrid" id="versionGrid"></div>
-  </section>
-
-  <section class="card deploy" aria-label="Deploy on Netlify">
-    <h2>Deploy this on Netlify</h2>
-    <div class="steps">
-      <div class="step"><b class="num">1</b><p><b>Download the file.</b> Tap Download for Netlify at the top. You get one file named index.html with everything inside it.</p></div>
-      <div class="step"><b class="num">2</b><p><b>Drop it on Netlify.</b> Open Netlify Drop in your browser and drag the file in. A folder with the file inside also works.</p></div>
-      <div class="step"><b class="num">3</b><p><b>Share your link.</b> Netlify gives you a live address right away. The checker runs fully in each visitor browser.</p></div>
-    </div>
   </section>
 
   <footer>Built in rules only. No account, no API key and no tracking. Your words stay on your device.</footer>
@@ -1002,31 +970,6 @@ $("downloadTxt").addEventListener("click", function(){
   downloadBlob(body, "human-versions.txt", "text/plain;charset=utf-8");
   toast("Text file downloaded.");
 });
-$("downloadBtn").addEventListener("click", function(){
-  /* A clean copy of this page: empty box, no results, ready for Netlify Drop. */
-  var clone = document.documentElement.cloneNode(true);
-  var ta = clone.querySelector("#input");
-  if(ta) ta.textContent = "";
-  ["liveScan","versionGrid","detector","sentences"].forEach(function(id){
-    var el = clone.querySelector("#" + id);
-    if(el) el.innerHTML = "";
-  });
-  var versions = clone.querySelector("#versionsCard");
-  if(versions) versions.classList.remove("show");
-  var report = clone.querySelector("#report");
-  if(report) report.setAttribute("hidden","");
-  var empty = clone.querySelector("#reportEmpty");
-  if(empty) empty.removeAttribute("hidden");
-  var lang = clone.querySelector("#langBadge");
-  if(lang) lang.innerHTML = "Language lock: <b>waiting</b>";
-  var counts = clone.querySelector("#counts");
-  if(counts) counts.textContent = "0 words · 0 characters";
-  var toastEl = clone.querySelector("#toast");
-  if(toastEl){ toastEl.textContent = ""; toastEl.classList.remove("show"); }
-  downloadBlob("<!doctype html>\n" + clone.outerHTML, "index.html", "text/html;charset=utf-8");
-  toast("index.html downloaded. Drop it on Netlify.");
-});
-
 setMode("xpost");
 updateLive();
 </script>
