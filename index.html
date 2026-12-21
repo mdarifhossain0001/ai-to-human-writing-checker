@@ -185,7 +185,6 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 .version .safety.warn{background:color-mix(in srgb,var(--warn) 14%,var(--surface));color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent)}
 .version .safety.bad{background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)}
 .version .safety.okBox{background:color-mix(in srgb,var(--good) 10%,var(--surface));color:var(--good);border:1px solid color-mix(in srgb,var(--good) 35%,transparent)}
-.version .overFlag{margin-top:12px;border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.55;font-weight:800;background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)}
 
 footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-align:center;font-weight:600}
 .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:13px 22px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:all .25s cubic-bezier(.22,1,.36,1);z-index:20;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 16px 36px -10px rgba(0,0,0,.4)}
@@ -423,7 +422,7 @@ var $ = function(id){ return document.getElementById(id); };
 var state = { mode:"xpost", sub:"manual", versions:[], report:null, strength:1, contract:"natural", tone:"casual", seed:0, banned:[], voice:null, history:[], lastRaw:"", sentFix:null };
 
 var MODE_HINTS = {
-  xpost:"Short and punchy. Versions show the 280 character count so you know what fits on X.",
+  xpost:"Short and punchy, in your own language, with the wording visibly rewritten.",
   long:"Full length post. Paragraphs stay readable and the meaning stays exactly the same.",
   quote:"Your words sit above someone else post, so the first line has to carry the hook.",
   comment:"Only letters, numbers, spaces and one full stop at the end. Symbols are written out, so 71% becomes 71 percent and don't becomes do not."
@@ -1148,6 +1147,550 @@ function applyFavoriteWords(text, voice){
   });
   return text;
 }
+/* ---------- Visible rewrite engine ----------
+   The old converter only swapped blacklisted AI words, so a clean
+   post came back looking identical. This pass rewrites ordinary
+   wording in every sentence: phrase swaps first, then a large bank
+   of same-meaning word swaps, then a guaranteed fallback change for
+   any sentence that is still word for word the same. Meaning,
+   language, names, numbers, mentions, cashtags, links and quotes
+   stay exact because those tokens are protected placeholders while
+   this runs, and capitalised words mid sentence (names) are skipped. */
+var REWRITE_PHRASES = [
+  ["at the same time making", ["while still making", "and still making"]],
+  ["at the same time", ["while doing that", "along the way"]],
+  ["is only getting", ["keeps getting", "is still getting"]],
+  ["are only getting", ["keep getting", "are still getting"]],
+  ["only getting more", ["getting even more", "still getting more"]],
+  ["getting more", ["becoming more", "growing more"]],
+  ["getting better", ["improving", "looking better"]],
+  ["getting worse", ["slipping", "looking worse"]],
+  ["running out", ["almost gone", "nearly over"]],
+  ["without exposing", ["without showing", "without revealing"]],
+  ["without revealing everything", ["without showing it all", "without giving everything away"]],
+  ["without showing everything", ["without showing it all", "without giving everything away"]],
+  ["revealing everything", ["showing it all", "giving everything away"]],
+  ["exposing the entire", ["showing the whole", "revealing the full"]],
+  ["the entire record", ["the whole record", "the full record"]],
+  ["sensitive information", ["private details", "private information"]],
+  ["making the proof verifiable", ["keeping the proof easy to verify", "making the proof easy to check"]],
+  ["proof verifiable", ["proof easy to verify", "proof easy to check"]],
+  ["practical approach", ["sensible way", "smart way"]],
+  ["approach to", ["way to handle", "way to deal with"]],
+  ["prove what matters", ["show what counts", "prove the part that matters"]],
+  ["what matters", ["what counts", "the part that matters"]],
+  ["campaign clock", ["campaign timer", "campaign countdown"]],
+  ["privacy narrative", ["privacy story", "privacy angle"]],
+  ["finish strong", ["end strong", "close strong"]],
+  ["let's finish", ["let's end", "time to finish"]],
+  ["lets finish", ["lets end", "time to finish"]],
+  ["selective disclosure", ["selective disclosure", "selective disclosure"]],
+  ["a lot of", ["plenty of", "lots of"]],
+  ["lots of", ["plenty of", "a lot of"]],
+  ["right now", ["now", "today"]],
+  ["at this point", ["now", "at this stage"]],
+  ["in the near future", ["soon", "before long"]],
+  ["in the future", ["ahead", "down the line"]],
+  ["in the past", ["before", "earlier on"]],
+  ["every single day", ["each day", "daily"]],
+  ["every day", ["daily", "each day"]],
+  ["each day", ["daily", "every day"]],
+  ["take a look at", ["look at", "check"]],
+  ["have a look at", ["look at", "check"]],
+  ["take a look", ["look", "have a look"]],
+  ["is going to", ["will", "is set to"]],
+  ["are going to", ["will", "are set to"]],
+  ["need to", ["have to", "must"]],
+  ["helps you", ["lets you", "gives you a hand to"]],
+  ["helps people", ["lets people", "gives people a way to"]],
+  ["help people", ["let people", "give people a way to"]],
+  ["helps users", ["lets users", "gives users a way to"]],
+  ["helps everyone", ["lets everyone", "gives everyone a way to"]],
+  ["helps me", ["lets me", "gives me a way to"]],
+  ["helps us", ["lets us", "gives us a way to"]],
+  ["helps them", ["lets them", "gives them a way to"]],
+  ["makes me", ["leaves me", "gets me"]],
+  ["makes you", ["leaves you", "gets you"]],
+  ["makes us", ["leaves us", "gets us"]],
+  ["makes them", ["leaves them", "gets them"]],
+  ["happy with", ["glad about", "pleased with"]],
+  ["happy about", ["glad about", "pleased about"]],
+  ["based on", ["built on", "grounded in"]],
+  ["powered by", ["run by", "driven by"]],
+  ["backed by", ["supported by", "backed up by"]],
+  ["focus on", ["zero in on", "lean into"]],
+  ["focused on", ["built around", "centred on"]],
+  ["designed for", ["made for", "built for"]],
+  ["designed to", ["made to", "built to"]],
+  ["come from", ["start from", "grow out of"]],
+  ["comes from", ["starts from", "grows out of"]],
+  ["look at", ["check", "see"]],
+  ["looks at", ["checks", "sees"]],
+  ["talk about", ["cover", "speak on"]],
+  ["talks about", ["covers", "speaks on"]],
+  ["think about", ["consider", "weigh up"]],
+  ["working on", ["building", "putting together"]],
+  ["work on", ["build", "put together"]],
+  ["work with", ["team up with", "build with"]],
+  ["join us", ["jump in with us", "come in with us"]],
+  ["check out", ["see", "look at"]],
+  ["find out", ["see", "learn"]],
+  ["set up", ["build", "put together"]],
+  ["sign up", ["join", "get in"]],
+  ["show up", ["appear", "turn up"]],
+  ["keep going", ["push on", "carry on"]],
+  ["move forward", ["push ahead", "move on"]],
+  ["moving forward", ["pushing ahead", "moving on"]],
+  ["step by step", ["one step at a time", "stage by stage"]],
+  ["more and more", ["even more", "more each day"]],
+  ["last chance", ["final shot", "last shot"]],
+  ["big chance", ["big shot", "real chance"]],
+  ["real time", ["live", "instant"]],
+  ["in public", ["openly", "out in the open"]],
+  ["in private", ["privately", "behind closed doors"]],
+  ["for free", ["at no cost", "free of charge"]],
+  ["for sure", ["for certain", "without doubt"]],
+  ["in short", ["simply put", "in brief"]],
+  ["in other words", ["put simply", "said another way"]],
+  ["as well as", ["and", "plus"]],
+  ["along with", ["with", "together with"]],
+  ["because of", ["due to", "thanks to"]],
+  ["even though", ["though", "while"]],
+  ["in spite of", ["despite", "even with"]],
+  ["instead of", ["rather than", "in place of"]],
+  ["next to", ["beside", "alongside"]],
+  ["close to", ["near", "nearly at"]],
+  ["far from", ["away from", "nowhere near"]],
+  ["full of", ["packed with", "loaded with"]],
+  ["ready for", ["set for", "prepared for"]],
+  ["ready to", ["set to", "prepared to"]],
+  ["part of", ["piece of", "side of"]],
+  ["most of", ["nearly all of", "the bulk of"]],
+  ["some of", ["part of", "a share of"]],
+  ["a few", ["some", "a handful of"]],
+  ["a little", ["a bit", "slightly"]],
+  ["kind of", ["sort of", "type of"]],
+  ["type of", ["kind of", "sort of"]],
+  ["way to", ["path to", "route to"]],
+  ["opportunity to", ["chance to", "opening to"]],
+  ["chance to", ["shot to", "opening to"]],
+  ["make sure", ["be sure", "check"]],
+  ["make it", ["pull it off", "get there"]],
+  ["get started", ["start", "begin"]],
+  ["get ready", ["prepare", "gear up"]],
+  ["get in", ["join", "enter"]],
+  ["get out", ["leave", "exit"]],
+  ["come in", ["enter", "join in"]],
+  ["go up", ["rise", "climb"]],
+  ["go down", ["drop", "fall"]],
+  ["went up", ["rose", "climbed"]],
+  ["went down", ["dropped", "fell"]],
+  ["going up", ["rising", "climbing"]],
+  ["going down", ["dropping", "falling"]],
+  ["is here", ["has arrived", "is live"]],
+  ["are here", ["have arrived", "are live"]],
+  ["is live", ["is running", "has launched"]],
+  ["is coming", ["is on the way", "is near"]],
+  ["are coming", ["are on the way", "are near"]],
+  ["coming soon", ["landing soon", "on the way"]],
+  ["coming up", ["ahead", "next"]],
+  ["up next", ["next", "ahead"]],
+  ["at last", ["finally", "in the end"]],
+  ["in the end", ["at last", "finally"]],
+  ["over time", ["with time", "as time passes"]],
+  ["all the time", ["always", "constantly"]],
+  ["most of the time", ["usually", "often"]],
+  ["from now on", ["from here", "going ahead"]],
+  ["so far", ["until now", "up to now"]],
+  ["until now", ["so far", "up to this point"]],
+  ["by now", ["already", "at this stage"]],
+  ["once again", ["again", "one more time"]],
+  ["again and again", ["over and over", "time after time"]],
+  ["day one", ["the first day", "the start"]],
+  ["from day one", ["from the start", "since the beginning"]],
+  ["the first time", ["the opening time", "the first round"]],
+  ["the last time", ["the final time", "the previous time"]],
+  ["the next step", ["the step ahead", "what comes next"]],
+  ["next step", ["step ahead", "move ahead"]],
+  ["big step", ["major step", "real step"]],
+  ["small step", ["little step", "quiet step"]],
+  ["good news", ["great news", "welcome news"]],
+  ["bad news", ["hard news", "rough news"]],
+  ["good sign", ["strong sign", "healthy sign"]],
+  ["clear sign", ["plain sign", "strong sign"]],
+  ["real change", ["true change", "genuine change"]],
+  ["big change", ["major change", "real shift"]],
+  ["big win", ["major win", "real win"]],
+  ["big deal", ["major deal", "real deal"]],
+  ["big moment", ["major moment", "real moment"]],
+  ["great work", ["strong work", "solid work"]],
+  ["hard work", ["real effort", "steady work"]],
+  ["team work", ["team effort", "shared work"]],
+  ["thank you", ["thanks", "appreciate it"]],
+  ["thanks to", ["because of", "owing to"]],
+  ["well done", ["great job", "strong work"]],
+  ["good luck", ["best of luck", "all the best"]],
+  ["stay tuned", ["keep watching", "watch this space"]],
+  ["do not miss", ["do not skip", "catch"]],
+  ["don't miss", ["don't skip", "catch"]],
+  ["do not forget", ["remember", "keep in mind"]],
+  ["don't forget", ["remember", "keep in mind"]],
+  ["keep in mind", ["remember", "note"]],
+  ["bear in mind", ["remember", "note"]],
+  ["on top of that", ["plus", "also"]],
+  ["in addition to", ["besides", "on top of"]],
+  ["apart from", ["besides", "aside from"]],
+  ["other than", ["besides", "apart from"]],
+  ["such as", ["like", "for example"]],
+  ["for example", ["for instance", "like this"]],
+  ["in fact", ["actually", "really"]],
+  ["of course", ["naturally", "surely"]],
+  ["in general", ["generally", "mostly"]],
+  ["in particular", ["especially", "above all"]],
+  ["in total", ["altogether", "all together"]],
+  ["in all", ["altogether", "in total"]],
+  ["at least", ["at minimum", "no less than"]],
+  ["at most", ["at maximum", "no more than"]],
+  ["more than", ["over", "above"]],
+  ["less than", ["under", "below"]],
+  ["up to", ["as much as", "nearly"]],
+  ["as much as", ["up to", "nearly"]],
+  ["as soon as", ["once", "the moment"]],
+  ["as long as", ["while", "provided"]],
+  ["as well", ["too", "also"]],
+  ["in front", ["ahead", "up front"]],
+  ["behind the scenes", ["in the background", "quietly"]],
+  ["in the background", ["behind the scenes", "quietly"]],
+  ["on the way", ["coming", "near"]],
+  ["on the rise", ["rising", "climbing"]],
+  ["on the move", ["moving", "in motion"]],
+  ["in motion", ["moving", "under way"]],
+  ["under way", ["in motion", "running"]],
+  ["in place", ["set", "ready"]],
+  ["in control", ["in charge", "holding the reins"]],
+  ["in charge", ["leading", "in control"]],
+  ["at work", ["working", "on the job"]],
+  ["at home", ["at home", "at home"]],
+  ["on chain", ["on chain", "on chain"]],
+  ["off chain", ["off chain", "off chain"]]
+];
+var REWRITE_WORDS = {
+  prove:["show","confirm"], proves:["shows","confirms"], proving:["showing","confirming"], proved:["showed","confirmed"],
+  keep:["hold","leave"], keeps:["holds","leaves"], keeping:["holding","leaving"], kept:["held","left"],
+  expose:["show","reveal"], exposes:["shows","reveals"], exposing:["showing","revealing"], exposed:["showed","revealed"],
+  reveal:["show","share"], reveals:["shows","shares"], revealing:["showing","sharing"], revealed:["showed","shared"],
+  hide:["hold back","keep back"], hides:["holds back","keeps back"], hiding:["holding back","keeping back"],
+  make:["build","create"], makes:["builds","creates"], making:["building","creating"], made:["built","created"],
+  get:["earn","grab"], gets:["earns","grabs"], getting:["becoming","growing"], got:["earned","grabbed"],
+  finish:["end","wrap up"], finishes:["ends","wraps up"], finishing:["ending","wrapping up"], finished:["ended","wrapped up"],
+  start:["begin","kick off"], starts:["begins","kicks off"], starting:["beginning","kicking off"], started:["began","kicked off"],
+  help:["support","back"], helps:["supports","backs"], helping:["supporting","backing"], helped:["supported","backed"],
+  show:["share","point to"], shows:["shares","points to"], showing:["sharing","pointing to"], showed:["shared","pointed to"],
+  build:["create","put together"], builds:["creates","puts together"], building:["creating","putting together"], built:["created","put together"],
+  grow:["expand","rise"], grows:["expands","rises"], growing:["expanding","rising"], grew:["expanded","rose"],
+  change:["shift","move"], changes:["shifts","moves"], changing:["shifting","moving"], changed:["shifted","moved"],
+  improve:["lift","raise"], improves:["lifts","raises"], improving:["lifting","raising"], improved:["lifted","raised"],
+  check:["look at","test"], checks:["looks at","tests"], checking:["looking at","testing"], checked:["looked at","tested"],
+  watch:["follow","track"], watches:["follows","tracks"], watching:["following","tracking"], watched:["followed","tracked"],
+  follow:["track","stay with"], follows:["tracks","stays with"], following:["tracking","staying with"], followed:["tracked","stayed with"],
+  join:["enter","jump into"], joins:["enters","jumps into"], joining:["entering","jumping into"], joined:["entered","jumped into"],
+  earn:["get","collect"], earns:["gets","collects"], earning:["getting","collecting"], earned:["got","collected"],
+  win:["take","claim"], wins:["takes","claims"], winning:["taking","claiming"], won:["took","claimed"],
+  buy:["grab","pick up"], buys:["grabs","picks up"], buying:["grabbing","picking up"], bought:["grabbed","picked up"],
+  sell:["move","trade"], sells:["moves","trades"], selling:["moving","trading"], sold:["moved","traded"],
+  send:["share","pass"], sends:["shares","passes"], sending:["sharing","passing"], sent:["shared","passed"],
+  receive:["get","collect"], receives:["gets","collects"], receiving:["getting","collecting"], received:["got","collected"],
+  give:["offer","hand"], gives:["offers","hands"], giving:["offering","handing"], gave:["offered","handed"],
+  take:["grab","claim"], takes:["grabs","claims"], taking:["grabbing","claiming"], took:["grabbed","claimed"],
+  create:["build","make"], creates:["builds","makes"], creating:["building","making"], created:["built","made"],
+  launch:["release","open"], launches:["releases","opens"], launching:["releasing","opening"], launched:["released","opened"],
+  open:["start","unlock"], opens:["starts","unlocks"], opening:["starting","unlocking"], opened:["started","unlocked"],
+  close:["end","shut"], closes:["ends","shuts"], closing:["ending","shutting"], closed:["ended","shut"],
+  drop:["fall","slip"], drops:["falls","slips"], dropping:["falling","slipping"], dropped:["fell","slipped"],
+  rise:["climb","grow"], rises:["climbs","grows"], rising:["climbing","growing"], rose:["climbed","grew"],
+  fall:["drop","slip"], falls:["drops","slips"], falling:["dropping","slipping"], fell:["dropped","slipped"],
+  move:["shift","go"], moves:["shifts","goes"], moving:["shifting","going"], moved:["shifted","went"],
+  work:["effort","craft"], works:["runs","operates"], working:["running","operating"], worked:["ran","operated"],
+  call:["name","term"], calls:["names","terms"], calling:["naming","terming"], called:["named","termed"],
+  answer:["reply","respond"], answers:["replies","responds"], answering:["replying","responding"], answered:["replied","responded"],
+  talk:["speak","chat"], talks:["speaks","chats"], talking:["speaking","chatting"], talked:["spoke","chatted"],
+  speak:["talk","say"], speaks:["talks","says"], speaking:["talking","saying"], spoke:["talked","said"],
+  write:["post","draft"], writes:["posts","drafts"], wrote:["posted","drafted"],
+  read:["go through","scan"], reads:["goes through","scans"], reading:["going through","scanning"],
+  share:["post","pass on"], shares:["posts","passes on"], sharing:["posting","passing on"], shared:["posted","passed on"],
+  posting:["sharing","publishing"], posted:["shared","published"],
+  bring:["add","carry"], brings:["adds","carries"], bringing:["adding","carrying"], brought:["added","carried"],
+  hold:["keep","carry"], holds:["keeps","carries"], holding:["keeping","carrying"], held:["kept","carried"],
+  put:["place","set"], puts:["places","sets"], putting:["placing","setting"],
+  set:["place","fix"], sets:["places","fixes"], setting:["placing","fixing"],
+  turn:["shift","switch"], turns:["shifts","switches"], turning:["shifting","switching"], turned:["shifted","switched"],
+  become:["turn into","grow into"], becomes:["turns into","grows into"], becoming:["turning into","growing into"], became:["turned into","grew into"],
+  stay:["remain","keep"], stays:["remains","keeps"], staying:["remaining","keeping"], stayed:["remained","kept"],
+  remain:["stay","keep"], remains:["stays","keeps"], remaining:["staying","keeping"], remained:["stayed","kept"],
+  feel:["seem","look"], feels:["seems","looks"], feeling:["seeming","looking"], felt:["seemed","looked"],
+  look:["seem","appear"], looks:["seems","appears"], looking:["seeming","appearing"], looked:["seemed","appeared"],
+  sound:["seem","feel"], sounds:["seems","feels"], sounding:["seeming","feeling"], sounded:["seemed","felt"],
+  mean:["signal","point to"], means:["signals","points to"], meaning:["signalling","pointing to"], meant:["signalled","pointed to"],
+  matter:["count","weigh"], matters:["counts","weighs"], mattered:["counted","weighed"],
+  count:["matter","add up"], counts:["matters","adds up"], counting:["mattering","adding up"], counted:["mattered","added up"],
+  lead:["drive","head"], leads:["drives","heads"], leading:["driving","heading"], led:["drove","headed"],
+  drive:["push","power"], drives:["pushes","powers"], driving:["pushing","powering"], drove:["pushed","powered"],
+  push:["drive","press"], pushes:["drives","presses"], pushing:["driving","pressing"], pushed:["drove","pressed"],
+  support:["back","stand behind"], supports:["backs","stands behind"], supporting:["backing","standing behind"], supported:["backed","stood behind"],
+  trust:["believe in","rely on"], trusts:["believes in","relies on"], trusting:["believing in","relying on"], trusted:["believed in","relied on"],
+  believe:["think","feel"], believes:["thinks","feels"], believing:["thinking","feeling"], believed:["thought","felt"],
+  think:["feel","reckon"], thinks:["feels","reckons"], thinking:["feeling","reckoning"], thought:["felt","reckoned"],
+  know:["understand","see"], knows:["understands","sees"], knowing:["understanding","seeing"], knew:["understood","saw"],
+  see:["notice","spot"], sees:["notices","spots"], seeing:["noticing","spotting"], saw:["noticed","spotted"],
+  hear:["catch","pick up"], hears:["catches","picks up"], hearing:["catching","picking up"], heard:["caught","picked up"],
+  find:["spot","discover"], finds:["spots","discovers"], finding:["spotting","discovering"], found:["spotted","discovered"],
+  pay:["spend","cover"], pays:["spends","covers"], paying:["spending","covering"], paid:["spent","covered"],
+  save:["keep","hold onto"], saves:["keeps","holds onto"], saving:["keeping","holding onto"], saved:["kept","held onto"],
+  spend:["use","put"], spends:["uses","puts"], spending:["using","putting"], spent:["used","put"],
+  use:["work with","run"], uses:["works with","runs"], using:["working with","running"], used:["worked with","ran"],
+  try:["test","attempt"], tries:["tests","attempts"], trying:["testing","attempting"], tried:["tested","attempted"],
+  want:["look for","aim for"], wants:["looks for","aims for"], wanting:["looking for","aiming for"], wanted:["looked for","aimed for"],
+  need:["require","call for"], needs:["requires","calls for"], needing:["requiring","calling for"], needed:["required","called for"],
+  like:["enjoy","rate"], likes:["enjoys","rates"], liking:["enjoying","rating"], liked:["enjoyed","rated"],
+  love:["rate","enjoy"], loves:["rates","enjoys"], loving:["rating","enjoying"], loved:["rated","enjoyed"],
+  hope:["wish","expect"], hopes:["wishes","expects"], hoping:["wishing","expecting"], hoped:["wished","expected"],
+  wait:["hold","pause"], waits:["holds","pauses"], waiting:["holding","pausing"], waited:["held","paused"],
+  happen:["take place","come"], happens:["takes place","comes"], happening:["taking place","coming"], happened:["took place","came"],
+  exist:["stand","sit"], exists:["stands","sits"], existing:["standing","sitting"], existed:["stood","sat"],
+  appear:["show up","turn up"], appears:["shows up","turns up"], appearing:["showing up","turning up"], appeared:["showed up","turned up"],
+  seem:["look","feel"], seems:["looks","feels"], seeming:["looking","feeling"], seemed:["looked","felt"],
+  add:["bring","include"], adds:["brings","includes"], adding:["bringing","including"], added:["brought","included"],
+  include:["carry","cover"], includes:["carries","covers"], including:["carrying","covering"], included:["carried","covered"],
+  cover:["handle","span"], covers:["handles","spans"], covering:["handling","spanning"], covered:["handled","spanned"],
+  handle:["manage","run"], handles:["manages","runs"], handling:["managing","running"], handled:["managed","ran"],
+  manage:["run","handle"], manages:["runs","handles"], managing:["running","handling"], managed:["ran","handled"],
+  run:["operate","drive"], runs:["operates","drives"], running:["operating","driving"], ran:["operated","drove"],
+  allow:["let","permit"], allows:["lets","permits"], allowing:["letting","permitting"], allowed:["let","permitted"],
+  enable:["let","help"], enables:["lets","helps"], enabling:["letting","helping"], enabled:["let","helped"],
+  offers:["gives","brings"], offering:["giving","bringing"], offered:["gave","brought"],
+  provide:["give","offer"], provides:["gives","offers"], providing:["giving","offering"], provided:["gave","offered"],
+  deliver:["bring","ship"], delivers:["brings","ships"], delivering:["bringing","shipping"], delivered:["brought","shipped"],
+  protect:["guard","shield"], protects:["guards","shields"], protecting:["guarding","shielding"], protected:["guarded","shielded"],
+  secure:["safe","locked"], verify:["check","confirm"], verifies:["checks","confirms"], verifying:["checking","confirming"], verified:["checked","confirmed"],
+  confirm:["verify","prove"], confirms:["verifies","proves"], confirming:["verifying","proving"], confirmed:["verified","proved"],
+  proveable:["checkable","verifiable"], verifiable:["easy to verify","easy to check"],
+  specific:["particular","single"], entire:["whole","full"], sensitive:["private","personal"],
+  practical:["sensible","smart"], interesting:["exciting","engaging"], strong:["solid","powerful"],
+  important:["key","major"], big:["major","large"], small:["little","tiny"], good:["solid","sound"],
+  great:["strong","excellent"], new:["fresh","brand new"], latest:["newest","freshest"], real:["true","genuine"],
+  easy:["simple","smooth"], simple:["clean","plain"], fast:["quick","rapid"],
+  quick:["fast","swift"], hard:["tough","difficult"], clear:["plain","obvious"], safe:["secure","protected"],
+  private:["personal","confidential"], public:["open","shared"], full:["complete","total"], complete:["full","whole"],
+  final:["last","closing"], next:["coming","following"], early:["first","initial"], ready:["set","prepared"],
+  sure:["certain","confident"], certain:["sure","clear"], different:["fresh","separate"],
+  better:["stronger","improved"], best:["top","strongest"], only:["just","solely"], really:["truly","genuinely"], very:["so","truly"], truly:["really","genuinely"],
+  quickly:["fast","swiftly"], slowly:["steadily","gradually"], easily:["smoothly","without effort"],
+  finally:["at last","in the end"], soon:["shortly","before long"], together:["side by side","as one"], often:["frequently","regularly"], sometimes:["at times","now and then"], fact:["point","detail"], record:["file","history"], information:["info","data"],
+  approach:["way","method"], disclosure:["sharing","reveal"], campaign:["push","drive"],
+  clock:["timer","countdown"], narrative:["story","angle"], way:["path","route"], thing:["part","piece"], people:["folks","users"],
+  community:["audience","crowd"], members:["people","folks"], users:["people","members"],
+  team:["crew","group"], project:["build","effort"], effort:["work","push"],
+  growth:["momentum","progress"], progress:["momentum","advance"], result:["outcome","payoff"],
+  results:["outcomes","payoffs"], chance:["shot","opening"], opportunity:["chance","opening"],
+  problem:["issue","hurdle"], issue:["problem","hurdle"], question:["ask","query"],
+  idea:["thought","concept"], plan:["move","roadmap"],
+  step:["move","stage"], level:["stage","tier"], stage:["phase","step"], phase:["stage","round"],
+  part:["piece","side"], piece:["part","bit"], side:["end","angle"], point:["detail","moment"],
+  detail:["point","fact"], details:["facts","specifics"], story:["account","tale"],
+  proof:["evidence","confirmation"], privacy:["private side","confidentiality"],
+  world:["space","scene"], space:["scene","arena"], market:["scene","arena"],
+  future:["road ahead","tomorrow"], past:["history","before"], moment:["point","instant"],
+  creator:["maker","builder"], creators:["makers","builders"],
+  builder:["maker","creator"], builders:["makers","creators"], leader:["head","chief"],
+  leaders:["heads","chiefs"], group:["crew","circle"], groups:["crews","circles"],
+  network:["circle","web"], system:["setup","framework"], platform:["base","hub"],
+  tool:["app","utility"], tools:["apps","utilities"], app:["tool","platform"],
+  product:["offering","build"], products:["offerings","builds"], service:["offering","support"],
+  reward:["prize","payoff"],
+  rewards:["prizes","payoffs"], prize:["reward","payoff"], bonus:["extra","reward"],
+  money:["funds","cash"], price:["cost","rate"], value:["worth","weight"], power:["strength","force"], strength:["power","force"],
+  faith:["trust","confidence"], care:["attention","thought"], attention:["focus","eyes"],
+  focus:["attention","centre"], goal:["target","aim"], target:["goal","aim"],
+  dream:["vision","goal"], vision:["dream","aim"], mission:["aim","purpose"],
+  purpose:["aim","mission"], reason:["cause","ground"], cause:["reason","ground"],
+  shift:["change","move"], action:["move","step"], actions:["moves","steps"], activity:["action","movement"],
+  event:["moment","occasion"], events:["moments","occasions"], beginning:["start","opening"], end:["close","finish"],
+  loss:["defeat","setback"], success:["win","triumph"], failure:["setback","miss"],
+  risk:["danger","chance"], danger:["risk","threat"], safety:["security","protection"],
+  security:["safety","protection"], protection:["safety","security"],
+  pact:["deal","agreement"],
+  easier:["simpler","smoother"], harder:["tougher","trickier"], bigger:["larger","greater"],
+  smaller:["tinier","more compact"], faster:["quicker","swifter"], stronger:["more solid","mightier"],
+  happy:["glad","pleased"], sad:["down","low"], excited:["thrilled","buzzing"],
+  proud:["pleased","glad"], tired:["worn out","drained"], said:["noted","shared"],
+  sits:["rests","settles"], sit:["rest","settle"], sitting:["resting","settled"],
+  stands:["rests","sits"], stand:["rise","get up"], walks:["strolls","moves"],
+  walk:["stroll","move"], sleeps:["rests","naps"], sleep:["rest","nap"],
+  house:["home","home"], rain:["shower","downpour"],
+  road:["street","path"], street:["road","lane"], city:["town","town"],
+  book:["read","volume"], phone:["mobile","handset"], car:["ride","vehicle"],
+  food:["meal","eats"], water:["drink","aqua"], sun:["sunshine","daylight"],
+  sky:["heavens","air"], near:["beside","by"], outside:["beyond","past"],
+  inside:["within","in"], above:["over","atop"], below:["under","beneath"],
+  behind:["after","past"], ahead:["forward","onward"],
+};
+function hashPick(str, n){
+  var h = 0;
+  for(var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return n ? h % n : h;
+}
+function changePercent(a, b){
+  function toks(t){
+    return cleanSymbols(String(t || "")).toLowerCase()
+      .replace(/[^a-z0-9@#$%\u0980-\u09FF']+/g, " ").split(/\s+/).filter(Boolean);
+  }
+  var A = toks(a), B = toks(b);
+  if(!A.length && !B.length) return 0;
+  if(!A.length || !B.length) return 100;
+  if(A.length * B.length > 400000){
+    var bag = {};
+    A.forEach(function(w){ bag[w] = (bag[w] || 0) + 1; });
+    var same = 0;
+    B.forEach(function(w){ if(bag[w] > 0){ bag[w]--; same++; } });
+    return Math.round((1 - same / Math.max(A.length, B.length)) * 100);
+  }
+  var dp = new Array(B.length + 1).fill(0);
+  for(var i = A.length - 1; i >= 0; i--){
+    var prev = 0;
+    for(var j = B.length - 1; j >= 0; j--){
+      var cur = dp[j];
+      dp[j] = A[i] === B[j] ? prev + 1 : Math.max(dp[j], dp[j + 1]);
+      prev = cur;
+    }
+  }
+  return Math.round((1 - dp[0] / Math.max(A.length, B.length)) * 100);
+}
+function fallbackChange(sentence, pick, lang){
+  var s = sentence;
+  var tries = [
+    function(t){ return t.replace(/\b(it's|that's|there's|don't|doesn't|can't|won't|isn't|aren't|let's)\b/i, function(m){
+      var map = {"it's":"it is","that's":"that is","there's":"there is","don't":"do not","doesn't":"does not","can't":"cannot","won't":"will not","isn't":"is not","aren't":"are not","let's":"let us"};
+      return matchCase(map[m.toLowerCase()] || m, m);
+    }); },
+    function(t){ return t.replace(/\b(it is|that is|there is|do not|does not|cannot|will not|is not|are not|let us)\b/i, function(m){
+      var map = {"it is":"it's","that is":"that's","there is":"there's","do not":"don't","does not":"doesn't","cannot":"can't","will not":"won't","is not":"isn't","are not":"aren't","let us":"let's"};
+      return matchCase(map[m.toLowerCase()] || m, m);
+    }); },
+    function(t){ return t.replace(/^(\s*[-•]?\s*)The\b/, "$1" + (pick % 2 ? "This" : "That")); },
+    function(t){ return t.replace(/^(\s*[-•]?\s*)This\b/, "$1That"); },
+    function(t){ return t.replace(/^(\s*[-•]?\s*)That\b/, "$1This"); },
+    function(t){ return t.replace(/\b(more|less|better|stronger|bigger|faster|easier)\b/i, function(m){ return "even " + m.toLowerCase(); }); },
+    function(t){ return t.replace(/\b(good|great|big|new|strong|real|free|easy|fast|simple|clear|safe|important)\b/i, function(m){
+      var alts = REWRITE_WORDS[m.toLowerCase()];
+      return alts ? matchCase(alts[pick % alts.length], m) : m;
+    }); },
+    function(t){
+      var markers = lang === "banglish" ? ["Ar", "Tarpor", "Ekhono"]
+        : lang === "bn" ? ["\u0986\u09b0", "\u09a4\u09be\u09b0\u09aa\u09b0", "\u098f\u0996\u09a8\u09cb"]
+        : ["And", "Plus", "Still"];
+      var marker = markers[pick % markers.length];
+      return t.replace(/^(\s*[-•]?\s*)([A-Za-z])/, function(m, pre, ch){
+        var rest = t.slice(pre.length);
+        if(/^(I\b|\uE000)/.test(rest)) return pre + marker + " " + ch;
+        return pre + marker + " " + ch.toLowerCase();
+      });
+    }
+  ];
+  for(var k = 0; k < tries.length; k++){
+    var out = tries[(pick + k) % tries.length](s);
+    if(out !== s) return out;
+  }
+  return s;
+}
+var LOCAL_REWRITE = {
+  banglish:{ ajke:["aj","ajkei"], khub:["onek","besh"], bhalo:["darun","sundor"],
+    kalke:["agamikal","kal"], sobar:["shobar","sobar"], sathe:["shathe","songge"],
+    ekta:["akta","ekti"], diyeche:["dise","diyese"], response:["sara","response"],
+    notun:["notun","fresh"], aro:["aro","ar ektu"], ekhon:["ekhon","akhon"],
+    onek:["onek","khub"], bhalobasha:["bhalobasha","prem"] },
+  bn:{ "\u0986\u099c\u0995\u09c7":["\u0986\u099c","\u0986\u099c\u0995\u09c7"],
+    "\u0996\u09c1\u09ac":["\u0985\u09a8\u09c7\u0995","\u09ac\u09c7\u09b6"],
+    "\u09ad\u09be\u09b2\u09cb":["\u09a6\u09be\u09b0\u09c1\u09a3","\u09b8\u09c1\u09a8\u09cd\u09a6\u09b0"],
+    "\u0995\u09be\u09b2\u0995\u09c7":["\u0986\u0997\u09be\u09ae\u09c0\u0995\u09be\u09b2","\u0995\u09be\u09b2"],
+    "\u09b8\u09ac\u09be\u09b0":["\u09b8\u0995\u09b2\u09c7\u09b0","\u09b8\u09ac\u09be\u09b0"],
+    "\u09b8\u09be\u09a5\u09c7":["\u09b8\u0999\u09cd\u0997\u09c7","\u09b8\u09be\u09a5\u09c7"],
+    "\u098f\u0995\u099f\u09be":["\u098f\u0995\u099f\u09bf","\u098f\u0995\u099f\u09be"] }
+};
+function strongRewrite(text, pick, level, voice, lang){
+  var coverage = level <= 1 ? 42 : (level === 2 ? 62 : (level === 3 ? 82 : 96));
+  var favs = (voice && voice.favWords) ? voice.favWords : [];
+  return text.split(/(\n+)/).map(function(chunk){
+    if(/^\n+$/.test(chunk) || !chunk.trim()) return chunk;
+    var sents = chunk.match(/[^.!?\n]+[.!?]+["')\]]*|[^.!?\n]+$/g) || [chunk];
+    return sents.map(function(sent, sIdx){
+      var original = sent;
+      var out = sent;
+      /* Phrase results are parked in placeholders so the word pass
+         below can never swap an already rewritten phrase a second
+         time and drift away from the meaning. Identity phrases are
+         parked too, which keeps terms like selective disclosure
+         and on chain exactly as written. */
+      var parked = [];
+      function park(m){
+        parked.push(m);
+        var code = String(parked.length - 1).split("").map(function(d){
+          return "abcdefghij".charAt(+d);
+        }).join("");
+        return "\uE005z" + code + "z\uE006";
+      }
+      var localMap = LOCAL_REWRITE[lang] || null;
+      if(localMap){
+        Object.keys(localMap).forEach(function(w){
+          var alts = localMap[w];
+          if(alts[0] === w && alts[1] === w) return;
+          var reL = new RegExp("(^|[^A-Za-z\u0980-\u09FF])(" + escapeRe(w) + ")(?=[^A-Za-z\u0980-\u09FF]|$)", "gi");
+          out = out.replace(reL, function(m, pre, hit){
+            return pre + park(matchCase(alts[(pick + sIdx) % alts.length], hit));
+          });
+        });
+      }
+      if(lang !== "bn") REWRITE_PHRASES.slice().sort(function(a,b){ return b[0].length - a[0].length; })
+      .forEach(function(pair){
+        var phrase = pair[0], alts = pair[1];
+        var re = new RegExp("\\b" + escapeRe(phrase) + "\\b", "gi");
+        out = out.replace(re, function(m){
+          return park(matchCase(alts[(pick + sIdx) % alts.length], m));
+        });
+      });
+      var wordIndex = 0;
+      out = out.replace(/[A-Za-z][A-Za-z'-]*/g, function(word, offset, whole){
+        var lower = word.toLowerCase();
+        var base = lower.replace(/'s$/, "");
+        var alts = lang === "bn" ? null : REWRITE_WORDS[base];
+        var isFirst = wordIndex === 0;
+        wordIndex++;
+        if(!alts) return word;
+        if(favs.indexOf(base) > -1) return word;
+        /* Banglish grammar particles after an English word mean the
+           word is carrying Bangla grammar, so leave it alone. */
+        var nextWord = (whole.slice(offset + word.length).match(/^\s+([A-Za-z]+)/) || [])[1];
+        if(nextWord && ["ta","ke","re","te","na","ki","ar","o","ei","oi"].indexOf(nextWord.toLowerCase()) > -1) return word;
+        /* Capitalised mid sentence means a name. Names stay exact. */
+        if(!isFirst && /^[A-Z]/.test(word) && !/^[A-Z]+$/.test(word)) return word;
+        if(/^[A-Z]{2,}$/.test(word)) return word;
+        if(hashPick(base + "|" + sIdx, 100) >= coverage) return word;
+        var repl = alts[hashPick(base + "#" + pick + "#" + sIdx, alts.length)];
+        if(/'s$/i.test(word) && !/'s$/i.test(repl)) repl += "'s";
+        return matchCase(repl, word);
+      });
+      out = out.replace(/\uE005z([a-j]+)z\uE006/g, function(_, code){
+        var i = code.split("").map(function(c){ return "abcdefghij".indexOf(c); }).join("");
+        return parked[+i];
+      });
+      var norm = function(t){ return t.toLowerCase().replace(/[^a-z0-9\u0980-\u09FF]+/g, " ").trim(); };
+      if(norm(out) === norm(original) && wordsOf(original).length >= 2){
+        out = fallbackChange(out, pick + sIdx, lang);
+      }
+      return out;
+    }).join(" ");
+  }).join("");
+}
+
 function humanize(raw, variant, override){
   var opts = {
     comma: $("ruleComma").checked, keepCommas: $("ruleKeepCommas").checked,
@@ -1229,6 +1772,14 @@ function humanize(raw, variant, override){
       text = text.replace(re3, function(m, pre){ return pre + matchCase(repl2, word); });
     });
     text = text.replace(/(^|[.!?]\s+)([a-z])/g, function(m,a,b){ return a + b.toUpperCase(); });
+  }
+  /* Visible rewrite pass: common words and phrases swap for natural
+     alternatives in every sentence, even when the post had no AI
+     words at all. Protected names, numbers, mentions and quotes are
+     placeholders here, so they cannot be touched. */
+  if(!comment){
+    var rewriteLevel = (opts.strength === 0 ? 1 : (opts.strength === 2 ? 3 : 2)) + (opts.rewriteBoost || 0);
+    text = strongRewrite(text, pick, Math.min(4, rewriteLevel), voice, lang.code);
   }
   if(lang.code === "en") text = grammarClean(text);
   if(opts.ruleThree && !opts.keepCommas && lang.code === "en" && !comment && opts.strength >= 1){
@@ -1326,6 +1877,8 @@ function humanize(raw, variant, override){
     }
   }
 
+  /* Bullet lines stay on their own line in every layout. */
+  text = text.replace(/([^\n])\s+([-\u2022]\s+(?=[A-Z\u0980-\u09FF]))/g, "$1\n$2");
   /* Personal touch and hook question, always in the post language. */
   if(opts.personal && !comment){
     var touches = {
@@ -1558,12 +2111,8 @@ function renderReport(r){
 function updateLive(){
   var text = $("input").value;
   var words = wordsOf(text).length;
-  var overBy = text.length - 280;
-  $("counts").textContent = words + " words · " + text.length + " characters" +
-    (state.mode === "xpost"
-      ? (overBy > 0 ? " · " + overBy + " over the 280 X limit" : " · " + (280 - text.length) + " left for X")
-      : "");
-  $("counts").className = overBy > 0 ? "over" : "";
+  $("counts").textContent = words + " words · " + text.length + " characters";
+  $("counts").className = "";
   if(!text.trim()){
     $("langBadge").innerHTML = "Language lock: <b>waiting</b>";
     $("liveScan").textContent = "";
@@ -1681,28 +2230,36 @@ function forceDifferent(text, attempt){
 }
 function buildVersion(raw, v, seed){
   var target = state.strength === 2 ? 95 : (state.strength === 1 ? 92 : 88);
+  var changeTarget = state.strength === 2 ? 42 : (state.strength === 1 ? 32 : 22);
   var autoFix = $("toolAutoFix").checked && state.mode !== "comment";
-  var out = humanize(raw, v % 3, { roll: seed });
-  var passes = 1;
-  /* Auto fix keeps running the human tools toward the target, up to
-     five passes. The best pass always wins, and the note below says
-     honestly when the target was not reached. */
-  while(autoFix && analyze(out).score < target && passes < 5){
-    var next = humanize(out, v % 3, { roll: seed + passes });
-    passes++;
-    if(analyze(next).score >= analyze(out).score && next !== out) out = next;
-    else break;
+  var best = null, passes = 0;
+  /* Every pass rewrites harder than the last. A version only ships
+     early when the wording is visibly different from the input and
+     the meaning safety check is clean, so a clean AI post with no
+     banned words can never come back looking the same. */
+  for(var attempt = 0; attempt < 4; attempt++){
+    var out = humanize(raw, v % 3, { roll: seed + attempt + (v === 2 ? 1 : 0), rewriteBoost: attempt });
+    passes = attempt + 1;
+    var cand = { name: VARIANT_NAMES[v], variant: v, text: out, report: analyze(out),
+                 rules: ruleCheck(raw, out), safety: safetyCheck(raw, out),
+                 change: changePercent(raw, out),
+                 passes: passes, target: target, showDiff: false };
+    if(!best ||
+       (best.safety.critical && !cand.safety.critical) ||
+       (best.safety.critical === cand.safety.critical && best.change < changeTarget &&
+        cand.change > best.change)){
+      best = cand;
+    }
+    if(best.change >= changeTarget && !best.safety.critical &&
+       (!autoFix || best.report.score >= target || attempt >= 1)) break;
   }
-  return { name: VARIANT_NAMES[v], variant: v, text: out, report: analyze(out),
-           rules: ruleCheck(raw, out), safety: safetyCheck(raw, out),
-           passes: passes, target: target, showDiff: false };
+  best.passes = passes;
+  return best;
 }
 function sortVersions(versions){
   versions.sort(function(a,b){
     var ca = a.safety.critical ? 1 : 0, cb = b.safety.critical ? 1 : 0;
     if(ca !== cb) return ca - cb;
-    var oa = a.text.length > 280 ? 1 : 0, ob = b.text.length > 280 ? 1 : 0;
-    if(oa !== ob) return oa - ob;
     return b.report.score - a.report.score;
   });
   return versions;
@@ -1719,7 +2276,7 @@ function renderVersions(){
   var best = bestIdx > -1 ? versions[bestIdx] : null;
   var autoFix = $("toolAutoFix").checked && state.mode !== "comment";
   $("versionsNote").textContent = best
-    ? "Style estimate (not a detector result) went from " + before.score + " to " +
+    ? "Wording changed " + best.change + " percent. Style estimate (not a detector result) went from " + before.score + " to " +
       best.report.score + (autoFix ? " (auto fix target " + best.target + ")" : "") +
       (autoFix && best.report.score < best.target ? ". Target not fully reached, this is the best honest pass." : ".") +
       " Language stayed " + before.lang.label +
@@ -1729,7 +2286,7 @@ function renderVersions(){
   $("versionGrid").innerHTML = versions.map(function(ver, i){
     var wc = wordsOf(ver.text).length;
     var meta = [];
-    meta.push(wc + " words · " + ver.text.length + " characters");
+    meta.push("Wording changed " + ver.change + "% · " + wc + " words · " + ver.text.length + " characters");
     var ruleBits = [];
     if($("ruleComma").checked) ruleBits.push(ver.rules.commas + " commas");
     if($("ruleUnderscore").checked) ruleBits.push(ver.rules.underscores + " underscores");
@@ -1738,17 +2295,14 @@ function renderVersions(){
     meta.push(ver.report.repeats.length + " repeated · " + ver.report.passive + " passive · word variety " +
       Math.round(ver.report.lexical * 100) + "%" +
       (autoFix ? " · auto fix " + ver.passes + (ver.passes === 1 ? " pass" : " passes") : ""));
-    var overBy = ver.text.length - 280;
     var safetyBox = ver.safety.warnings.length
       ? '<div class="safety ' + (ver.safety.critical ? "bad" : "warn") + '" role="alert"><b>Check before posting:</b> ' +
         esc(ver.safety.warnings.join(" ")) + "</div>"
-      : '<div class="safety okBox">Meaning check passed. Exact names, numbers, quotes and negations stayed put.</div>';
+      : "";
     return '<article class="version' + (i === bestIdx ? " best" : "") + '">' +
       "<header><h3>" + ver.name + (i === bestIdx ? " · best" : "") + '</h3>' +
       '<span class="pill">' + ver.report.score + " estimate</span></header>" +
       '<div class="text" contenteditable="true" spellcheck="false" data-edit="' + i + '" aria-label="Editable human version">' + esc(ver.text) + "</div>" +
-      (overBy > 0 ? '<div class="overFlag" role="alert">Over the 280 character X limit by ' + overBy +
-        ' characters (' + ver.text.length + ' total). Shorten it before posting.</div>' : "") +
       safetyBox +
       (ver.showDiff ? '<div class="diff">' + wordDiff(cleanSymbols(raw), ver.text) + "</div>" : "") +
       '<div class="meta">' + meta.join("<br>") + "</div>" +
@@ -1768,8 +2322,24 @@ function convert(scroll){
   state.lastRaw = raw;
   var seen = {}, versions = [];
   for(var v = 0; v < 3; v++){
-    var ver = buildVersion(raw, v, state.seed);
-    if(seen[ver.text]) continue;
+    var ver = null;
+    for(var tries = 0; tries < 6; tries++){
+      ver = buildVersion(raw, v, state.seed + tries * 7);
+      if(!seen[ver.text]) break;
+      ver = null;
+    }
+    if(!ver){
+      ver = buildVersion(raw, v, state.seed + 31);
+      var guard2 = 0;
+      while(seen[ver.text] && guard2 < 8){
+        ver.text = forceDifferent(ver.text, guard2 + v);
+        guard2++;
+      }
+      ver.change = changePercent(raw, ver.text);
+      ver.report = analyze(ver.text);
+      ver.rules = ruleCheck(raw, ver.text);
+      ver.safety = safetyCheck(raw, ver.text);
+    }
     seen[ver.text] = true;
     versions.push(ver);
   }
@@ -1829,6 +2399,7 @@ $("versionGrid").addEventListener("click", function(e){
         fresh.text = forceDifferent(fresh.text, guard + state.seed);
         guard++;
       }
+      fresh.change = changePercent(state.lastRaw, fresh.text);
       fresh.report = analyze(fresh.text);
       fresh.rules = ruleCheck(state.lastRaw, fresh.text);
       fresh.safety = safetyCheck(state.lastRaw, fresh.text);
@@ -1849,6 +2420,7 @@ $("versionGrid").addEventListener("focusout", function(e){
   var edited = el.innerText.trim();
   if(edited === ver.text) return;
   ver.text = edited;
+  ver.change = changePercent(state.lastRaw, edited);
   ver.report = analyze(edited);
   ver.rules = ruleCheck(state.lastRaw, edited);
   ver.safety = safetyCheck(state.lastRaw, edited);
@@ -1875,7 +2447,7 @@ function renderSentenceFix(){
   if(!f){ box.innerHTML = ""; return; }
   var safety = safetyCheck(f.original, f.fixed);
   box.innerHTML = '<div class="sentenceFix"><h4>Fix for line ' + (f.index + 1) +
-    ' · score ' + f.beforeScore + ' to ' + f.afterScore + '</h4>' +
+    ' · wording changed ' + changePercent(f.original, f.fixed) + '% · score ' + f.beforeScore + ' to ' + f.afterScore + '</h4>' +
     '<div class="diff">' + wordDiff(cleanSymbols(f.original), f.fixed) + "</div>" +
     '<p class="toolNote">' + (safety.ok
       ? "Grammar and meaning check passed. Exact names, numbers and quotes stayed put."
