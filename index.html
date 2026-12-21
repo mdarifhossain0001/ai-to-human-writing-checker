@@ -123,6 +123,11 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 .flagchip.repeat{background:color-mix(in srgb,var(--warn) 16%,var(--surface));color:var(--warn)}
 .actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 .actions .primary{flex:1;min-width:200px}
+.actions.convertTop{margin-top:14px}
+.actions.convertTop .primary{flex:1;min-width:220px;padding:17px 24px;font-size:16.5px;font-weight:800;border-radius:15px;min-height:58px}
+.actions.convertTop #checkBtn{padding:17px 20px;font-size:14.5px;border-radius:15px;min-height:58px}
+.actions.convertTop + .live{margin-top:12px}
+.actions.convertTop + .live:empty{margin-top:0;min-height:0}
 .live{margin-top:16px;font-size:13.5px;color:var(--muted);line-height:1.6;min-height:20px;font-weight:500}
 .live b{color:var(--ink)}
 .flagchip{display:inline-block;background:var(--chip);color:var(--chip-ink);border-radius:7px;padding:2px 8px;margin:3px 3px 0 0;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600}
@@ -278,6 +283,12 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
         </span>
       </div>
 
+      <div class="actions convertTop">
+        <button class="btn primary" id="convertBtn" type="button">Convert to human writing</button>
+        <button class="btn" id="checkBtn" type="button">Check only</button>
+      </div>
+      <div class="live" id="liveScan" aria-live="polite"></div>
+
       <div class="toggles" aria-label="Writing rules">
         <label><input type="checkbox" id="ruleComma" checked> No commas</label>
         <label><input type="checkbox" id="ruleUnderscore" checked> No underscores</label>
@@ -334,12 +345,6 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
           <div class="panelBtns"><button class="btn" id="clearHistoryBtn" type="button">Clear history</button></div>
         </div>
       </details>
-
-      <div class="actions">
-        <button class="btn primary" id="convertBtn" type="button">Convert to human writing</button>
-        <button class="btn" id="checkBtn" type="button">Check only</button>
-      </div>
-      <div class="live" id="liveScan" aria-live="polite"></div>
     </section>
 
     <section class="card" id="reportCard" aria-label="Writing report">
