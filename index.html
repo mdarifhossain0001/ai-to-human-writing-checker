@@ -87,14 +87,8 @@ h1 em{font-style:normal;background:linear-gradient(92deg,var(--accent),var(--acc
 .lang b{color:var(--accent)}
 
 /* ---------- Mode switch ---------- */
-.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:4px}
-.modes button{border:0;background:transparent;color:var(--muted);border-radius:10px;font-weight:800;font-size:13.5px;padding:9px 4px;transition:background .15s ease,color .15s ease,box-shadow .15s ease}
-.modes button:hover{color:var(--ink)}
-.modes button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(10,25,40,.12),0 4px 12px -4px rgba(10,25,40,.14)}
-.submodes{display:none;gap:8px;margin-top:10px}
-.submodes.show{display:flex}
-.submodes button{flex:1;border:1px solid var(--line);background:var(--surface2);color:var(--muted);border-radius:11px;font-weight:700;font-size:13px;padding:9px;transition:all .15s ease}
-.submodes button[aria-pressed="true"]{background:var(--chip);color:var(--chip-ink);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.modes{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:4px}
+.modePill{background:var(--surface);color:var(--ink);border-radius:10px;font-weight:800;font-size:13.5px;padding:9px 20px;box-shadow:0 1px 3px rgba(10,25,40,.12),0 4px 12px -4px rgba(10,25,40,.14)}
 .modehint{color:var(--muted);font-size:13.5px;line-height:1.55;margin:11px 2px 0;font-weight:500}
 
 /* ---------- Input ---------- */
@@ -230,14 +224,13 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
   .heroChips li{font-size:12.5px;padding:7px 12px}
   .grid{margin-top:22px;gap:14px}
   .card{padding:18px;border-radius:19px}
-  .modes button{font-size:12.5px;padding:9px 2px}
+  .modePill{font-size:13px;padding:9px 18px}
   textarea{min-height:210px;padding:15px}
   .actions{flex-direction:column}
   .actions .btn{width:100%}
   .scoreRow{flex-direction:column;text-align:center;gap:14px}
   .metrics{grid-template-columns:repeat(2,1fr)}
   .detector .row{grid-template-columns:104px 1fr 68px;font-size:12.5px;gap:9px}
-  .submodes button{font-size:12.5px}
   .toggles label{padding:8px 12px}
 }
 .heroImg{width:100%;border-radius:24px;margin:8px 0 22px;box-shadow:0 24px 60px rgba(15,23,42,.14);display:block}
@@ -270,15 +263,8 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
         <span class="lang" id="langBadge">Language lock: <b>waiting</b></span>
       </div>
 
-      <div class="modes" role="group" aria-label="Writing mode">
-        <button type="button" data-mode="xpost" aria-pressed="true">X Post</button>
-        <button type="button" data-mode="long" aria-pressed="false">Long Post</button>
-        <button type="button" data-mode="quote" aria-pressed="false">Quote</button>
-        <button type="button" data-mode="comment" aria-pressed="false">Comment</button>
-      </div>
-      <div class="submodes" id="submodes" role="group" aria-label="Comment length">
-        <button type="button" data-sub="manual" aria-pressed="true">Manual · 8 to 10 words</button>
-        <button type="button" data-sub="bot" aria-pressed="false">Bot · 15 to 20 words</button>
+      <div class="modes" aria-label="Writing mode: X Post">
+        <span class="modePill" aria-current="true">X Post</span>
       </div>
       <p class="modehint" id="modeHint"></p>
 
@@ -1403,27 +1389,12 @@ $("input").addEventListener("input", function(){
 });
 
 /* ---------- Modes ---------- */
-function setMode(mode){
-  state.mode = mode;
-  document.querySelectorAll("[data-mode]").forEach(function(b){
-    b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false");
-  });
-  $("submodes").classList.toggle("show", mode === "comment");
-  $("modeHint").textContent = MODE_HINTS[mode];
-  $("reportMode").textContent = MODE_NAMES[mode] + " mode";
+function setMode(){
+  state.mode = "xpost";
+  $("modeHint").textContent = MODE_HINTS.xpost;
+  $("reportMode").textContent = MODE_NAMES.xpost + " mode";
   updateLive();
 }
-document.querySelectorAll("[data-mode]").forEach(function(b){
-  b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); });
-});
-document.querySelectorAll("[data-sub]").forEach(function(b){
-  b.addEventListener("click", function(){
-    state.sub = b.getAttribute("data-sub");
-    document.querySelectorAll("[data-sub]").forEach(function(x){
-      x.setAttribute("aria-pressed", x === b ? "true" : "false");
-    });
-  });
-});
 ["ruleComma","ruleUnderscore","ruleEmoji","ruleSimple","ruleVary",
  "toolFiller","toolStarters","toolPassive","toolRepeat","toolAutoFix","toolHook","toolPersonal","toolRuleThree","toolVoice"].forEach(function(id){
   $(id).addEventListener("change", updateLive);
@@ -1712,7 +1683,7 @@ document.addEventListener("change", function(e){
   if(TOGGLE_IDS.indexOf(e.target.id) > -1) saveSettings();
 });
 document.addEventListener("click", function(e){
-  var b = e.target.closest ? e.target.closest("[data-mode],[data-sub],[data-contract]") : null;
+  var b = e.target.closest ? e.target.closest("[data-contract]") : null;
   if(b) setTimeout(saveSettings, 0);
 });
 $("strength").addEventListener("change", saveSettings);
@@ -1876,8 +1847,7 @@ $("clearHistoryBtn").addEventListener("click", function(){
 function loadSettings(){
   var saved = storeGet("hw-settings-v1");
   if(saved){
-    if(saved.mode && MODE_NAMES[saved.mode]) state.mode = saved.mode;
-    if(saved.sub) state.sub = saved.sub;
+    state.mode = "xpost";
     if(saved.tone) state.tone = saved.tone;
     if(typeof saved.strength === "number") state.strength = saved.strength;
     if(saved.contract) state.contract = saved.contract;
@@ -1896,15 +1866,12 @@ function loadSettings(){
   document.querySelectorAll("[data-tone]").forEach(function(b){
     b.setAttribute("aria-pressed", b.getAttribute("data-tone") === state.tone ? "true" : "false");
   });
-  document.querySelectorAll("[data-sub]").forEach(function(b){
-    b.setAttribute("aria-pressed", b.getAttribute("data-sub") === state.sub ? "true" : "false");
-  });
 }
 loadSettings();
 renderBanned();
 renderVoice();
 renderHistory();
-setMode(state.mode);
+setMode();
 updateLive();
 </script>
 </body>
