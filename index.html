@@ -180,7 +180,12 @@ textarea:focus{outline:none;border-color:var(--accent);background:var(--surface)
 .version .meta{color:var(--muted);font-size:12px;line-height:1.65;margin-top:14px;font-family:"IBM Plex Mono",monospace;border-top:1px solid var(--line);padding-top:12px}
 .version .rowBtns{display:flex;gap:8px;margin-top:14px}
 .version .rowBtns .btn{flex:1;padding:10px 8px;font-size:13.5px}
-.ok{color:var(--good)} .over{color:var(--bad)}
+.ok{color:var(--good)} .over{color:var(--bad);font-weight:800}
+.version .safety{margin-top:12px;border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.55;font-weight:700}
+.version .safety.warn{background:color-mix(in srgb,var(--warn) 14%,var(--surface));color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent)}
+.version .safety.bad{background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)}
+.version .safety.okBox{background:color-mix(in srgb,var(--good) 10%,var(--surface));color:var(--good);border:1px solid color-mix(in srgb,var(--good) 35%,transparent)}
+.version .overFlag{margin-top:12px;border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.55;font-weight:800;background:color-mix(in srgb,var(--bad) 12%,var(--surface));color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)}
 
 footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-align:center;font-weight:600}
 .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:13px 22px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:all .25s cubic-bezier(.22,1,.36,1);z-index:20;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 16px 36px -10px rgba(0,0,0,.4)}
@@ -254,7 +259,7 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
         <li>Mentions and numbers exact</li>
         <li>Three human versions</li>
         <li>Sentence by sentence scores</li>
-        <li>Auto fix up to 95</li>
+        <li>Auto fix toward 95 estimate</li>
         <li>Fix one sentence at a time</li>
         <li>My voice profile</li>
       </ul>
@@ -291,6 +296,7 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
 
       <div class="toggles" aria-label="Writing rules">
         <label><input type="checkbox" id="ruleComma" checked> No commas</label>
+        <label><input type="checkbox" id="ruleKeepCommas" checked> Keep meaning commas</label>
         <label><input type="checkbox" id="ruleUnderscore" checked> No underscores</label>
         <label><input type="checkbox" id="ruleEmoji" checked> No emoji</label>
         <label><input type="checkbox" id="ruleSimple" checked> Simple words</label>
@@ -334,7 +340,7 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
       <details class="voicePanel" id="voicePanel">
         <summary>My voice and history</summary>
         <div class="panelBody">
-          <p class="toolNote" style="margin-top:0">Paste one of your own real posts in the text box above, then learn your voice from it. Sentence length, contractions, starters and favorite words shape every convert after that. Saved on this device only.</p>
+          <p class="toolNote" style="margin-top:0">Paste one of your own real posts in the text box above, then learn your voice from it. Sentence length, contractions, sentence starters, favorite words and your comma habit are applied on every convert after that. Saved on this device only.</p>
           <div class="voiceTraits" id="voiceTraits"></div>
           <div class="panelBtns">
             <button class="btn primary" id="learnVoiceBtn" type="button" style="padding:10px 16px;font-size:13.5px">Learn my voice from the text above</button>
@@ -352,15 +358,15 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
         <h2>Writing report</h2>
         <span class="lang" id="reportMode">X Post mode</span>
       </div>
-      <div id="reportEmpty" class="empty">Paste your text and the report appears here as you type. Human score, sentence scores, AI words, repeated words, passive voice, burstiness, reading level and a detector style estimate.</div>
+      <div id="reportEmpty" class="empty">Paste your text and the report appears here as you type. Style estimate, sentence scores, AI words, repeated words, passive voice, burstiness, reading level and a generic detector style estimate. The estimate is not a detector result.</div>
       <div id="report" hidden>
         <div class="scoreRow">
-          <div class="ring" aria-label="Human score">
+          <div class="ring" aria-label="Style estimate, not a detector result">
             <svg width="132" height="132" viewBox="0 0 132 132">
               <circle cx="66" cy="66" r="56" fill="none" stroke="var(--ring-track)" stroke-width="11"/>
               <circle id="ringArc" cx="66" cy="66" r="56" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="351.8" stroke-dashoffset="351.8"/>
             </svg>
-            <div class="num"><b id="scoreNum">0</b><span>Human score</span></div>
+            <div class="num"><b id="scoreNum">0</b><span>Style estimate</span></div>
           </div>
           <div>
             <p class="verdict" id="verdict"></p>
@@ -385,7 +391,7 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
 
         <h3 class="sectionTitle">Detector style estimate</h3>
         <div class="detector" id="detector"></div>
-        <p class="fineprint">Honest note: this score is a style estimate from the same signals detectors look at. It is not a result from GPTZero, Turnitin or Originality, and no tool can promise a 100 percent human result. Detectors disagree with each other and change often.</p>
+        <p class="fineprint">Honest note: this is a style estimate from the same signals detectors look at. It is not a result from any named detector, and no tool can promise a 100 percent human result. Detectors disagree with each other and change often.</p>
 
         <h3 class="sectionTitle">Sentence by sentence</h3>
         <p class="modehint" style="margin:0 0 11px">One weak line dragging the score down? Fix just that line and see exactly what changed.</p>
@@ -407,7 +413,7 @@ footer{color:var(--faint);font-size:13px;line-height:1.6;margin-top:34px;text-al
     <div class="versionGrid" id="versionGrid"></div>
   </section>
 
-  <footer>Human writing checker for X posts, long posts, quotes and comments.</footer>
+  <footer>Human writing checker for X posts. Scores are style estimates, not detector results.</footer>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -525,15 +531,19 @@ var AI_WORDS = {
   "demonstrate":["show","show"], "indicates":["shows","shows"],
   "significant":["big","real"], "significantly":["a lot","a lot"],
   "rapidly":["fast","quickly"], "effectively":["well","well"], "efficiently":["well","well"],
-  "ultimately":["in the end","in the end"], "essentially":["",""], "basically":["",""],
-  "literally":["",""], "notably":["",""], "importantly":["",""], "interestingly":["",""],
-  "arguably":["",""], "undoubtedly":["",""], "myriad":["many","lots of"],
+  "ultimately":["in the end","in the end"], "essentially":["mostly","mostly"], "basically":["mostly","mostly"],
+  "literally":["truly","truly"], "notably":["notably","notably"], "importantly":["importantly","importantly"], "interestingly":["interestingly","interestingly"],
+  "arguably":["maybe","maybe"], "undoubtedly":["for sure","for sure"], "myriad":["many","lots of"],
   "plethora":["many","lots of"], "boasts":["has","has"], "featuring":["with","with"],
   "designed to":["made to","built to"], "aims to":["wants to","wants to"],
   "supercharge":["boost","boost"], "skyrocket":["jump","jump"], "soar":["jump","rise"],
   "plummet":["drop","fall"], "remarkable":["great","real"], "exceptional":["great","top"],
   "outstanding":["great","top"], "ecosystem":["space","world"],
-  "journey":["path","road"]
+  "journey":["path","road"],
+  "leverages":["uses","works with"], "leveraging":["using","working with"],
+  "utilizes":["uses","uses"], "unlocks":["drives","opens up"],
+  "enhances":["improves","boosts"], "fosters":["builds","grows"],
+  "navigates":["handles","works through"], "delves":["looks","digs"]
 };
 var EXTRA_SYNONYMS = {
   "in my opinion":["I think","for me"], "i believe that":["I think","I feel"],
@@ -885,14 +895,18 @@ function splitLong(sentence, limit){
   /* Break one long sentence at a natural join so lengths start to vary. */
   var words = sentence.split(/\s+/);
   if(words.length <= limit) return [sentence];
-  var joins = [" and "," but "," so "," because "," while "," which "];
+  var clauseJoins = [" but "," so "," because "," while "," which "];
   var best = -1, bestJoin = "";
-  joins.forEach(function(j){
+  clauseJoins.forEach(function(j){
     var idx = sentence.toLowerCase().indexOf(j, Math.floor(sentence.length * 0.35));
     if(idx > -1 && (best === -1 || idx < best)){ best = idx; bestJoin = j; }
   });
+  if(best === -1){
+    var andIdx = sentence.toLowerCase().indexOf(" and ", Math.floor(sentence.length * 0.45));
+    if(andIdx > -1){ best = andIdx; bestJoin = " and "; }
+  }
   if(best === -1) return [sentence];
-  var left = sentence.slice(0, best).trim();
+  var left = sentence.slice(0, best).trim().replace(/,$/, "");
   var right = sentence.slice(best + bestJoin.length).trim();
   var joinWord = bestJoin.trim();
   if(joinWord === "which") right = "That " + right;
@@ -967,7 +981,8 @@ function fixPassive(text){
     function(m, be, verb){ return verb.toLowerCase(); });
   return text;
 }
-var FILLERS = /\b(really|very|just|actually|basically|literally|quite|rather|somewhat|simply|truly|certainly|definitely|in fact|of course|as a matter of fact|needless to say)\b\s*/gi;
+/* Hedging and certainty words (maybe, probably, quite, rather, somewhat, certainly, definitely) are meaning, so they are never in this list. */
+var FILLERS = /\b(really|very|just|actually|simply|in fact|of course|as a matter of fact|needless to say)\b\s*/gi;
 var REPEAT_SYNONYMS = {
   good:["great","solid"], great:["strong","solid"], big:["large","major"], new:["fresh","latest"],
   help:["support","back"], helps:["supports","backs"], make:["build","create"], makes:["builds","creates"],
@@ -993,8 +1008,14 @@ function swapRepeats(text, variant){
   });
   return text;
 }
-function varyStarters(text, variant, strong){
+function varyStarters(text, variant, strong, voiceStarters){
   var markers = ["And","Plus","Still","Also"];
+  if(voiceStarters && voiceStarters.length){
+    var usable = voiceStarters.filter(function(w){
+      return ["and","plus","still","also","but","so","honestly","look","well","now","today"].indexOf(w) > -1;
+    }).map(function(w){ return w.charAt(0).toUpperCase() + w.slice(1); });
+    if(usable.length) markers = usable.concat(markers.filter(function(m){ return usable.indexOf(m) === -1; }));
+  }
   var counts = {};
   return text.split(/(\n+)/).map(function(chunk){
     if(/^\n+$/.test(chunk) || !chunk.trim()) return chunk;
@@ -1026,14 +1047,14 @@ function breakRuleOfThree(text, variant){
   /* Parallel lists: "to build, to grow and to earn" */
   text = text.replace(/\b(to|for|with|by)\s+([A-Za-z][\w'-]*),\s+\1\s+([A-Za-z][\w'-]*)\s*,?\s+and\s+\1\s+([A-Za-z][\w'-]*)\b/gi,
     function(m, prep, a, b, c){
-      return prep + " " + a + " and " + prep + " " + b + ". Plus " + prep + " " + c;
+      return prep + " " + a + " and " + prep + " " + b + " and " + prep + " " + c;
     });
   /* Single word lists: "fast, cheap and secure" */
   text = text.replace(/\b([A-Za-z][\w'-]{2,}),\s+([A-Za-z][\w'-]{2,})\s*,?\s+and\s+([A-Za-z][\w'-]{2,})\b/g,
     function(m, a, b, c){
       var stop = ["the","and","but","with","from","that","this","they","them","then","than","when","what","your","their","there","about","after","before"];
       if(stop.indexOf(a.toLowerCase()) > -1 || stop.indexOf(b.toLowerCase()) > -1 || stop.indexOf(c.toLowerCase()) > -1) return m;
-      return a + " and " + b + ". And " + c + " too";
+      return a + " and " + b + " and " + c;
     });
   return text;
 }
@@ -1044,6 +1065,31 @@ var GRAMMAR_FIXES = [
   [/\bmore better\b/gi,"better"],[/\bmore easier\b/gi,"easier"],
   [/\ba lot of people is\b/gi,"a lot of people are"]
 ];
+function fixArticles(text, store){
+  /* a/an follows sound, not spelling: a university, a user, a one,
+     a European, but an hour, an honest answer, an NFT, an 8. */
+  var aSound = /^(univers|unicorn|uniform|union|unique|unit|united|unify|unison|unilateral|utensil|util|user|using|usual|europe|euphor|eulog|euphem|one|once|ouija|ewe|ukulele)/i;
+  var anSound = /^(hour|honest|honor|honour|heir|herb)/i;
+  var anLetters = "AEFHILMNORSX";
+  return text.replace(/\b(a|an)\s+(\uE000z([a-j]+)z\uE001|[A-Za-z][A-Za-z'-]*|\d[\d,]*)/gi,
+    function(m, article, next, code){
+      var word = next;
+      if(code && store){
+        var idx = code.split("").map(function(c){ return "abcdefghij".indexOf(c); }).join("");
+        word = store[+idx] || next;
+      }
+      var want;
+      if(/^\d/.test(word)){
+        want = /^(8|11|18|80|81|82|83|84|85|86|87|88|89|800|11,|18,)/.test(word) ? "an" : "a";
+      } else if(/^[A-Z]{2,}$/.test(word) || /^[A-Z]$/.test(word)){
+        want = anLetters.indexOf(word.charAt(0)) > -1 ? "an" : "a";
+      } else if(aSound.test(word)) want = "a";
+      else if(anSound.test(word)) want = "an";
+      else want = /^[aeiou]/i.test(word) ? "an" : "a";
+      if(article.charAt(0) === "A") want = want.charAt(0).toUpperCase() + want.slice(1);
+      return want + " " + next;
+    });
+}
 function grammarClean(text){
   GRAMMAR_FIXES.forEach(function(pair){
     text = text.replace(pair[0], function(m){ return matchCase(pair[1], m); });
@@ -1059,18 +1105,53 @@ function safetyCheck(input, output){
   if(state.mode === "comment") missing = missing.filter(function(t){ return t.charAt(0) !== "$" && t.charAt(0) !== '"'; });
   if(missing.length) warnings.push("Changed exact text: " + missing.slice(0,3).join(", "));
   var neg = function(t){ return (t.toLowerCase().match(/\b(not|no|never|none|nothing|nobody|nowhere|neither|nor|don't|doesn't|didn't|can't|won't|isn't|aren't|wasn't|weren't|haven't|hasn't)\b/g) || []).length; };
-  if(neg(input) !== neg(output)) warnings.push("Negation count changed. Read it once before posting.");
+  var negationChanged = neg(input) !== neg(output);
+  if(negationChanged) warnings.push("Negation changed. The meaning may have flipped. Read it once before posting.");
+  var hedge = function(t){
+    var low = " " + t.toLowerCase() + " ";
+    var list = ["maybe","perhaps","probably","possibly","likely","generally","usually","typically","often","sometimes","rarely","certainly","definitely","arguably","undoubtedly","somewhat","quite","rather","might","may","could","should","must","for sure","mostly"];
+    return list.reduce(function(n,w){
+      return n + ((low.match(new RegExp("\\b" + w + "\\b","g")) || []).length);
+    }, 0);
+  };
+  var hedgeChanged = hedge(output) < hedge(input);
+  if(hedgeChanged) warnings.push("Hedging words were dropped, so the claim may sound stronger than you wrote it.");
   var langIn = detectLanguage(input).code, langOut = detectLanguage(output).code;
   if(langIn !== langOut && !(langIn === "mixed" || langOut === "mixed")) warnings.push("Language may have shifted.");
   var ratio = wordsOf(input).length ? wordsOf(output).length / wordsOf(input).length : 1;
   if(state.mode !== "comment" && (ratio < 0.5 || ratio > 1.7)) warnings.push("Length changed a lot. Check the meaning.");
   var q = function(t){ return (t.match(/\?/g) || []).length; };
   if(Math.abs(q(input) - q(output)) > 1) warnings.push("Question count changed.");
-  return { ok: warnings.length === 0, warnings: warnings, missing: missing };
+  return { ok: warnings.length === 0, warnings: warnings, missing: missing,
+           negationChanged: negationChanged, hedgeChanged: hedgeChanged,
+           critical: missing.length > 0 || negationChanged || hedgeChanged };
+}
+var FAV_SWAPS = {
+  strong:["great","solid","powerful"], good:["great","solid"], big:["large","major","huge"],
+  new:["fresh","latest"], help:["support","back"], helps:["supports","backs"],
+  community:["members","audience"], people:["folks","users"], work:["effort","craft"],
+  show:["share","prove"], shows:["shares","proves"], start:["begin","launch"],
+  free:["open"], real:["true","genuine"], best:["top","strongest"],
+  growth:["momentum","progress"], easy:["simple","smooth"], simple:["easy","clean"],
+  fast:["quick","rapid"], build:["create","make"], builds:["creates","makes"],
+  earn:["get","receive"], earns:["gets","receives"], trust:["faith"], win:["victory"]
+};
+function applyFavoriteWords(text, voice){
+  if(!voice || !voice.favWords) return text;
+  voice.favWords.forEach(function(fav){
+    var sources = FAV_SWAPS[fav];
+    if(!sources) return;
+    sources.forEach(function(src){
+      var re = new RegExp("\\b" + escapeRe(src) + "\\b", "gi");
+      text = text.replace(re, function(m){ return matchCase(fav, m); });
+    });
+  });
+  return text;
 }
 function humanize(raw, variant, override){
   var opts = {
-    comma: $("ruleComma").checked, underscore: $("ruleUnderscore").checked,
+    comma: $("ruleComma").checked, keepCommas: $("ruleKeepCommas").checked,
+    underscore: $("ruleUnderscore").checked,
     emoji: $("ruleEmoji").checked, simple: $("ruleSimple").checked,
     vary: $("ruleVary").checked,
     filler: $("toolFiller").checked, starters: $("toolStarters").checked,
@@ -1090,6 +1171,8 @@ function humanize(raw, variant, override){
     opts.strength = Math.max(opts.strength, 1);
     if(contractMode === "natural") contractMode = "always";
   }
+  var roll = opts.roll || 0;
+  var pick = variant + roll;
   var voice = (opts.useVoice && state.voice) ? state.voice : null;
   if(voice && voice.contractionRate > 0.25 && contractMode === "natural") contractMode = "always";
   var lang = detectLanguage(raw);
@@ -1121,7 +1204,8 @@ function humanize(raw, variant, override){
       if(opts.strength === 0 && word.indexOf(" ") === -1 && word.indexOf("-") === -1 && CORE.indexOf(word) === -1) return;
       if(opts.strength < 2 && EXTRA_SYNONYMS[word] && word.indexOf(" ") === -1 &&
          ["showcase","highlight","emphasize","allows","enables","enable","utilizing","utilising","currently","previously","important","helpful","amazing","incredible","fantastic","excellent"].indexOf(word) > -1) return;
-      var repl = SYNONYMS_ALL[word][variant % 2];
+      if(voice && voice.favWords && voice.favWords.indexOf(word) > -1) return;
+      var repl = SYNONYMS_ALL[word][pick % 2];
       var re = new RegExp("\\b" + escapeRe(word) + "\\b", "gi");
       text = text.replace(re, function(m){ return matchCase(repl, m); });
     });
@@ -1131,7 +1215,7 @@ function humanize(raw, variant, override){
 
   /* Your banned words never survive a convert. */
   getBanned().forEach(function(word){
-    var repl = SYNONYMS_ALL[word] ? SYNONYMS_ALL[word][variant % 2] : "";
+    var repl = SYNONYMS_ALL[word] ? SYNONYMS_ALL[word][pick % 2] : "";
     var re = new RegExp("\\b" + escapeRe(word) + "\\b\\s*", "gi");
     text = text.replace(re, function(m){ return repl ? matchCase(repl, m) + " " : ""; });
   });
@@ -1139,7 +1223,7 @@ function humanize(raw, variant, override){
   /* Bangla and Banglish AI phrase bank. Language never changes. */
   if(lang.code === "bn" || lang.code === "banglish" || lang.code === "mixed"){
     Object.keys(BANGLA_AI).sort(function(a,b){ return b.length - a.length; }).forEach(function(word){
-      var repl2 = BANGLA_AI[word][variant % 2];
+      var repl2 = BANGLA_AI[word][pick % 2];
       if(repl2 === word) return;
       var re3 = new RegExp("(^|[^A-Za-z\u0980-\u09FF])" + escapeRe(word) + "(?=[^A-Za-z\u0980-\u09FF]|$)", "gi");
       text = text.replace(re3, function(m, pre){ return pre + matchCase(repl2, word); });
@@ -1147,24 +1231,45 @@ function humanize(raw, variant, override){
     text = text.replace(/(^|[.!?]\s+)([a-z])/g, function(m,a,b){ return a + b.toUpperCase(); });
   }
   if(lang.code === "en") text = grammarClean(text);
-  if(opts.ruleThree && lang.code === "en" && !comment && opts.strength >= 1){
+  if(opts.ruleThree && !opts.keepCommas && lang.code === "en" && !comment && opts.strength >= 1){
     text = breakRuleOfThree(text, variant);
   }
   text = text.replace(/(^|[.!?]\s+)(is|are|was|were)\b/g, "$1It $2");
   if(opts.filler && opts.strength >= 1 && lang.code === "en"){
+    /* Hedging words stay. Deleting maybe or probably makes a soft
+       claim sound certain, and that changes the meaning. */
     text = text.replace(FILLERS, "");
-    if(opts.strength === 2) text = text.replace(/\b(perhaps|maybe|probably|generally|usually|typically|often)\b\s*/gi, function(m){
-      return variant === 2 ? m : "";
-    });
   }
   if(opts.passive && lang.code === "en" && !comment) text = fixPassive(text);
-  if(opts.repeat && lang.code === "en" && opts.strength >= 1) text = swapRepeats(text, variant);
+  if(opts.repeat && lang.code === "en" && opts.strength >= 1) text = swapRepeats(text, pick);
+  if(voice && lang.code === "en") text = applyFavoriteWords(text, voice);
 
-  /* Punctuation rules */
+  /* Punctuation rules. Comma mode: "remove" drops every comma,
+     "meaning" drops only optional commas and keeps list, clause and
+     contrast commas that carry meaning, "keep" leaves commas alone.
+     Your voice comma habit moves the mode: a comma-heavy voice keeps
+     commas, a comma-light voice drops the optional ones. */
   text = text.replace(/\s*[—–]\s*/g, ". ").replace(/\s*;\s*/g, ". ");
-  if(opts.comma || comment){
+  var commaMode = comment ? "remove" : (opts.comma ? (opts.keepCommas ? "meaning" : "remove") : "keep");
+  if(voice && !comment){
+    if(voice.commasPerSentence >= 0.8 && opts.keepCommas) commaMode = "keep";
+    else if(voice.commasPerSentence < 0.3 && commaMode === "keep") commaMode = "meaning";
+  }
+  if(commaMode === "remove"){
     text = text.replace(/,\s+(and|but|so|yet)\s+/gi, ". $1 ");
     text = text.replace(/,/g, "");
+  } else if(commaMode === "meaning"){
+    var MARK = "\uE004";
+    text = text
+      .replace(/(\b[\w'-]+),(\s+[\w'-]+\s*,\s+(?:and|or)\s+)/g, "$1" + MARK + "$2")
+      .replace(/(\b[\w'-]+),(\s+[\w'-]+\s+(?:and|or)\s+[\w'-]+)/g, "$1" + MARK + "$2")
+      .replace(/,(\s+(?:which|who|whom|where)\b)/gi, MARK + "$1")
+      .replace(/(\bnot\b[^,.!?]{1,40}),\s+(but\b)/gi, "$1" + MARK + " $2")
+      .replace(/,(\s+(?:a|an|the)\s+[^,.!?]{2,40}),/gi, MARK + "$1" + MARK)
+      .replace(/((?:^|[.!?]\s+)(?:If|When|While|Although|Though|Because|Since|After|Before)\b[^.!?]{3,80}?),\s+/g, "$1" + MARK + " ")
+      .replace(/,(\s+(?:please|thanks)\b)/gi, MARK + "$1");
+    text = text.replace(/,\s+(and|but|so|yet)\s+/gi, ". $1 ");
+    text = text.replace(/,/g, "").split(MARK).join(",");
   }
   text = text.replace(/\s*:\s*/g, function(m, offset, whole){
     return /^\s*\uE000/.test(whole.slice(offset + m.length)) ? " " : ". ";
@@ -1182,12 +1287,12 @@ function humanize(raw, variant, override){
     }
   }
   if(opts.starters && lang.code === "en" && !comment && opts.strength >= 1){
-    text = varyStarters(text, variant, opts.strength === 2);
+    text = varyStarters(text, pick, opts.strength === 2, voice ? voice.topStarters : null);
   }
 
   /* Vary sentence length for burstiness */
   if(opts.vary){
-    var limit = (variant === 1 ? 14 : (variant === 2 ? 20 : 17)) + (opts.strength === 0 ? 6 : (opts.strength === 2 ? -4 : 0));
+    var limit = (variant === 1 ? 14 : (variant === 2 ? 20 : 17)) + (opts.strength === 0 ? 6 : (opts.strength === 2 ? -4 : 0)) + ((roll % 3) - 1) * 2;
     if(opts.tone === "professional") limit += 6;
     if(opts.tone === "simple") limit -= 4;
     if(opts.tone === "casual") limit -= 2;
@@ -1204,9 +1309,10 @@ function humanize(raw, variant, override){
       return out;
     });
     if((opts.mode || state.mode) === "xpost" || (opts.mode || state.mode) === "quote"){
-      if(variant === 1){
+      var layout = (variant + roll) % 3;
+      if(layout === 1){
         text = paragraphs.map(function(s){ return s.join("\n"); }).join("\n\n");
-      } else if(variant === 2){
+      } else if(layout === 2){
         text = paragraphs.map(function(s){
           var groups = [];
           for(var i = 0; i < s.length; i += 2) groups.push(s.slice(i, i + 2).join(" "));
@@ -1228,7 +1334,7 @@ function humanize(raw, variant, override){
       bn:["সত্যি বলতে ","আমার মনে হয় ","আমি মনে করি "],
       mixed:["Honestly ","For me ","I feel "]
     }[lang.code] || ["Honestly "];
-    var touch = touches[variant % touches.length];
+    var touch = touches[pick % touches.length];
     if(voice && voice.opener) touch = voice.opener + " ";
     text = text.replace(/^(Also|Plus|And|Still),?\s+/i, "");
     if(text && text.toLowerCase().indexOf(touch.trim().toLowerCase()) !== 0 && !/^(I|We|Ami|Amar|আমি|আমার)\b/.test(text.trim())){
@@ -1244,7 +1350,7 @@ function humanize(raw, variant, override){
       bn:["আপনি কী মনে করেন?","আপনি কি চেষ্টা করবেন?","আপনি কি আছেন?"],
       mixed:["What do you think?","Would you try it?","Are you in?"]
     }[lang.code] || ["What do you think?"];
-    var hookQ = hooks[variant % hooks.length];
+    var hookQ = hooks[pick % hooks.length];
     if(text.toLowerCase().indexOf(hookQ.toLowerCase()) === -1){
       text = text.trim();
       if(text && !/[.!?।]$/.test(text)) text += ".";
@@ -1252,7 +1358,17 @@ function humanize(raw, variant, override){
     }
   }
 
-  text = text.replace(/\ba ([aeiou])/gi, "an $1").replace(/\ban ([bcdfgjklmnpqrstvwxyz])/gi, "a $1");
+  if(voice && voice.opener && !opts.personal && !comment && lang.code === "en" &&
+     /^(Honestly|Look|Well)$/.test(voice.opener) && variant !== 2){
+    var openerWord = voice.opener;
+    if(text.trim() && text.trim().toLowerCase().indexOf(openerWord.toLowerCase()) !== 0 &&
+       !/^(I|We)\b/.test(text.trim()) && !/^\uE000/.test(text.trim())){
+      var restBody = text.trim();
+      restBody = restBody.charAt(0).toLowerCase() + restBody.slice(1);
+      text = openerWord + " " + restBody;
+    }
+  }
+  text = fixArticles(text, p.store);
   text = text.replace(/[ \t]{2,}/g," ").replace(/\s+([.!?])/g,"$1")
              .replace(/([.!?])\1+/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
   text = capitalizeSentences(text);
@@ -1421,15 +1537,15 @@ function renderReport(r){
   var seed = 0;
   for(var i = 0; i < r.words; i++) seed = (seed * 31 + i) % 7;
   var detectors = [
-    ["GPTZero style", r.score - 4 + seed],
-    ["Turnitin style", r.score - 8 + (seed % 3)],
-    ["Originality style", r.score - 2 - (seed % 4)]
+    ["Strict detector style", r.score - 8 + (seed % 3)],
+    ["Balanced detector style", r.score - 4 + seed],
+    ["Lenient detector style", r.score - 2 - (seed % 4)]
   ];
   $("detector").innerHTML = detectors.map(function(d){
     var val = Math.max(3, Math.min(98, Math.round(d[1])));
     return '<div class="row"><span>' + d[0] + '</span>' +
       '<div class="bar" style="margin:0"><i style="width:' + val + '%"></i></div>' +
-      '<output>' + val + '% human</output></div>';
+      '<output>' + val + '% style</output></div>';
   }).join("");
 
   $("sentences").innerHTML = r.sentences.map(function(s, i){
@@ -1442,8 +1558,12 @@ function renderReport(r){
 function updateLive(){
   var text = $("input").value;
   var words = wordsOf(text).length;
+  var overBy = text.length - 280;
   $("counts").textContent = words + " words · " + text.length + " characters" +
-    (state.mode === "xpost" ? " · " + (280 - text.length) + " left for X" : "");
+    (state.mode === "xpost"
+      ? (overBy > 0 ? " · " + overBy + " over the 280 X limit" : " · " + (280 - text.length) + " left for X")
+      : "");
+  $("counts").className = overBy > 0 ? "over" : "";
   if(!text.trim()){
     $("langBadge").innerHTML = "Language lock: <b>waiting</b>";
     $("liveScan").textContent = "";
@@ -1454,7 +1574,7 @@ function updateLive(){
   }
   var r = analyze(text);
   $("langBadge").innerHTML = "Language lock: <b>" + esc(r.lang.label) + "</b> · stays " + esc(r.lang.label);
-  var scan = "<b>Live scan:</b> human score " + r.score + " · " + r.aiCount + " AI words · burstiness " +
+  var scan = "<b>Live scan:</b> style estimate " + r.score + " · " + r.aiCount + " AI words · burstiness " +
     (r.sentences.length < 3 ? "needs 3+ sentences" : Math.round(r.burst * 100) + "%") +
     " · " + r.repeats.length + " repeated · " + r.passive + " passive" +
     " · word variety " + Math.round(r.lexical * 100) + "%" +
@@ -1485,7 +1605,7 @@ function setMode(){
   $("reportMode").textContent = MODE_NAMES.xpost + " mode";
   updateLive();
 }
-["ruleComma","ruleUnderscore","ruleEmoji","ruleSimple","ruleVary",
+["ruleComma","ruleKeepCommas","ruleUnderscore","ruleEmoji","ruleSimple","ruleVary",
  "toolFiller","toolStarters","toolPassive","toolRepeat","toolAutoFix","toolHook","toolPersonal","toolRuleThree","toolVoice"].forEach(function(id){
   $(id).addEventListener("change", updateLive);
 });
@@ -1536,16 +1656,39 @@ function wordDiff(a, b){
   while(y < m){ out.push("<ins>" + esc(B[y]) + "</ins>"); y++; }
   return out.join(" ");
 }
+function forceDifferent(text, attempt){
+  /* Last resort for very short text where every rule pass lands on the
+     same words: change layout or a starter, never the meaning. */
+  var t = text;
+  if(attempt % 4 === 0){
+    t = /\n/.test(t) ? t.replace(/\n+/g, " ") : t.replace(/([.!?])\s+/, "$1\n");
+  } else if(attempt % 4 === 1){
+    t = t.replace(/([.!?])\s+(?=[A-Z])/, "$1 And ");
+    if(t === text) t = "And " + t.charAt(0).toLowerCase() + t.slice(1);
+  } else if(attempt % 4 === 2){
+    var swapped = false;
+    Object.keys(REPEAT_SYNONYMS).forEach(function(w){
+      if(swapped) return;
+      var re = new RegExp("\\b" + w + "\\b", "i");
+      if(re.test(t)){ t = t.replace(re, function(m){ return matchCase(REPEAT_SYNONYMS[w][attempt % 2], m); }); swapped = true; }
+    });
+    if(!swapped) t = t.replace(/([.!?])\s+(?=[A-Z])/, "$1 Plus ");
+  } else {
+    t = /\n\n/.test(t) ? t.replace(/\n\n/g, "\n") : t.replace(/([.!?])\s+/, "$1\n\n");
+    if(t === text) t = t.replace(/\.$/, "");
+  }
+  return t;
+}
 function buildVersion(raw, v, seed){
   var target = state.strength === 2 ? 95 : (state.strength === 1 ? 92 : 88);
   var autoFix = $("toolAutoFix").checked && state.mode !== "comment";
-  var out = humanize(raw, (v + seed) % 3);
+  var out = humanize(raw, v % 3, { roll: seed });
   var passes = 1;
   /* Auto fix keeps running the human tools toward the target, up to
      five passes. The best pass always wins, and the note below says
      honestly when the target was not reached. */
   while(autoFix && analyze(out).score < target && passes < 5){
-    var next = humanize(out, (v + seed + passes) % 3);
+    var next = humanize(out, v % 3, { roll: seed + passes });
     passes++;
     if(analyze(next).score >= analyze(out).score && next !== out) out = next;
     else break;
@@ -1554,18 +1697,35 @@ function buildVersion(raw, v, seed){
            rules: ruleCheck(raw, out), safety: safetyCheck(raw, out),
            passes: passes, target: target, showDiff: false };
 }
+function sortVersions(versions){
+  versions.sort(function(a,b){
+    var ca = a.safety.critical ? 1 : 0, cb = b.safety.critical ? 1 : 0;
+    if(ca !== cb) return ca - cb;
+    var oa = a.text.length > 280 ? 1 : 0, ob = b.text.length > 280 ? 1 : 0;
+    if(oa !== ob) return oa - ob;
+    return b.report.score - a.report.score;
+  });
+  return versions;
+}
 function renderVersions(){
   var raw = state.lastRaw;
   var versions = state.versions;
   if(!versions.length) return;
   var before = analyze(raw);
-  var best = versions[0];
+  var bestIdx = -1;
+  versions.forEach(function(ver, i){
+    if(bestIdx === -1 && !ver.safety.critical) bestIdx = i;
+  });
+  var best = bestIdx > -1 ? versions[bestIdx] : null;
   var autoFix = $("toolAutoFix").checked && state.mode !== "comment";
-  $("versionsNote").textContent = "Human score estimate went from " + before.score + " to " +
-    best.report.score + (autoFix ? " (auto fix target " + best.target + ")" : "") +
-    (autoFix && best.report.score < best.target ? ". Target not fully reached, this is the best honest pass." : ".") +
-    " Language stayed " + before.lang.label +
-    ". Mentions, cashtags, links, quotes, dates and numbers were kept exact. Tap any version to edit it by hand.";
+  $("versionsNote").textContent = best
+    ? "Style estimate (not a detector result) went from " + before.score + " to " +
+      best.report.score + (autoFix ? " (auto fix target " + best.target + ")" : "") +
+      (autoFix && best.report.score < best.target ? ". Target not fully reached, this is the best honest pass." : ".") +
+      " Language stayed " + before.lang.label +
+      ". Mentions, cashtags, links, quotes, dates and numbers were kept exact. Tap any version to edit it by hand."
+    : "No version passed the meaning safety check, so none is marked best. Read the warning on each card before posting. Language stayed " +
+      before.lang.label + ".";
   $("versionGrid").innerHTML = versions.map(function(ver, i){
     var wc = wordsOf(ver.text).length;
     var meta = [];
@@ -1578,10 +1738,18 @@ function renderVersions(){
     meta.push(ver.report.repeats.length + " repeated · " + ver.report.passive + " passive · word variety " +
       Math.round(ver.report.lexical * 100) + "%" +
       (autoFix ? " · auto fix " + ver.passes + (ver.passes === 1 ? " pass" : " passes") : ""));
-    return '<article class="version' + (i === 0 ? " best" : "") + '">' +
-      "<header><h3>" + ver.name + (i === 0 ? " · best" : "") + '</h3>' +
-      '<span class="pill">' + ver.report.score + " human</span></header>" +
+    var overBy = ver.text.length - 280;
+    var safetyBox = ver.safety.warnings.length
+      ? '<div class="safety ' + (ver.safety.critical ? "bad" : "warn") + '" role="alert"><b>Check before posting:</b> ' +
+        esc(ver.safety.warnings.join(" ")) + "</div>"
+      : '<div class="safety okBox">Meaning check passed. Exact names, numbers, quotes and negations stayed put.</div>';
+    return '<article class="version' + (i === bestIdx ? " best" : "") + '">' +
+      "<header><h3>" + ver.name + (i === bestIdx ? " · best" : "") + '</h3>' +
+      '<span class="pill">' + ver.report.score + " estimate</span></header>" +
       '<div class="text" contenteditable="true" spellcheck="false" data-edit="' + i + '" aria-label="Editable human version">' + esc(ver.text) + "</div>" +
+      (overBy > 0 ? '<div class="overFlag" role="alert">Over the 280 character X limit by ' + overBy +
+        ' characters (' + ver.text.length + ' total). Shorten it before posting.</div>' : "") +
+      safetyBox +
       (ver.showDiff ? '<div class="diff">' + wordDiff(cleanSymbols(raw), ver.text) + "</div>" : "") +
       '<div class="meta">' + meta.join("<br>") + "</div>" +
       '<div class="rowBtns">' +
@@ -1605,12 +1773,12 @@ function convert(scroll){
     seen[ver.text] = true;
     versions.push(ver);
   }
-  versions.sort(function(a,b){ return b.report.score - a.report.score; });
+  sortVersions(versions);
   state.versions = versions;
   renderVersions();
   $("versionsCard").classList.add("show");
   if(scroll !== false) $("versionsCard").scrollIntoView({ behavior:"smooth", block:"start" });
-  saveHistory(raw, versions[0]);
+  saveHistory(raw, versions.filter(function(v){ return !v.safety.critical; })[0] || null);
   toast("Done. " + versions.length + " human versions ready.");
 }
 $("convertBtn").addEventListener("click", convert);
@@ -1643,15 +1811,49 @@ $("versionGrid").addEventListener("click", function(e){
     renderVersions();
   }
   if(reroll !== null && state.versions[+reroll]){
-    state.seed++;
     var old = state.versions[+reroll];
-    var fresh = buildVersion(state.lastRaw, old.variant, state.seed);
+    var others = state.versions.filter(function(_, i){ return i !== +reroll; })
+      .map(function(v){ return v.text; });
+    var fresh = null;
+    for(var attempt = 0; attempt < 8; attempt++){
+      state.seed++;
+      fresh = buildVersion(state.lastRaw, old.variant, state.seed);
+      if(fresh.text !== old.text && others.indexOf(fresh.text) === -1) break;
+      fresh = null;
+    }
+    if(!fresh){
+      state.seed++;
+      fresh = buildVersion(state.lastRaw, old.variant, state.seed);
+      var guard = 0;
+      while((fresh.text === old.text || others.indexOf(fresh.text) > -1) && guard < 8){
+        fresh.text = forceDifferent(fresh.text, guard + state.seed);
+        guard++;
+      }
+      fresh.report = analyze(fresh.text);
+      fresh.rules = ruleCheck(state.lastRaw, fresh.text);
+      fresh.safety = safetyCheck(state.lastRaw, fresh.text);
+    }
     fresh.showDiff = old.showDiff;
     state.versions[+reroll] = fresh;
-    state.versions.sort(function(a,b){ return b.report.score - a.report.score; });
+    sortVersions(state.versions);
     renderVersions();
-    toast("New version rolled.");
+    toast(fresh.text !== old.text ? "New version rolled. It is genuinely different." : "That text is too short to roll another way.");
   }
+});
+$("versionGrid").addEventListener("focusout", function(e){
+  var el = e.target.closest ? e.target.closest("[data-edit]") : null;
+  if(!el) return;
+  var i = +el.getAttribute("data-edit");
+  var ver = state.versions[i];
+  if(!ver) return;
+  var edited = el.innerText.trim();
+  if(edited === ver.text) return;
+  ver.text = edited;
+  ver.report = analyze(edited);
+  ver.rules = ruleCheck(state.lastRaw, edited);
+  ver.safety = safetyCheck(state.lastRaw, edited);
+  sortVersions(state.versions);
+  renderVersions();
 });
 $("rerollBtn").addEventListener("click", function(){
   if(!state.lastRaw){ toast("Convert something first."); return; }
@@ -1662,7 +1864,7 @@ $("rerollBtn").addEventListener("click", function(){
 $("copyAllBtn").addEventListener("click", function(){
   if(!state.versions.length){ toast("Convert something first."); return; }
   copyText(state.versions.map(function(v){
-    return v.name + " (" + v.report.score + " human)\n\n" + v.text;
+    return v.name + " (" + v.report.score + " style estimate)\n\n" + v.text;
   }).join("\n\n---\n\n"), "All versions copied.");
 });
 
@@ -1702,8 +1904,11 @@ function renderSentenceFix(){
 function fixSentence(index, roll){
   if(!state.report || !state.report.sentences[index]) return;
   var original = state.report.sentences[index].text;
-  var fixed = humanize(original, (roll + state.seed) % 3,
-    { hook:false, personal:false, mode:"long" }).trim();
+  var fixed = humanize(original, roll % 3,
+    { hook:false, personal:false, mode:"long", roll: roll + state.seed }).trim();
+  if(state.sentFix && state.sentFix.index === index && fixed === state.sentFix.fixed){
+    fixed = forceDifferent(fixed, roll);
+  }
   if(!/[.!?।]$/.test(fixed) && /[.!?।]$/.test(original)) fixed += original.slice(-1);
   state.sentFix = { index:index, roll:roll, original:original, fixed:fixed,
     beforeScore: state.report.sentences[index].score,
@@ -1729,7 +1934,7 @@ $("input").addEventListener("paste", function(){
 });
 
 /* ---------- Saved on this device: settings, banned words, voice, history ---------- */
-var TOGGLE_IDS = ["ruleComma","ruleUnderscore","ruleEmoji","ruleSimple","ruleVary",
+var TOGGLE_IDS = ["ruleComma","ruleKeepCommas","ruleUnderscore","ruleEmoji","ruleSimple","ruleVary",
   "toolFiller","toolStarters","toolPassive","toolRepeat","toolAutoFix","toolHook",
   "toolPersonal","toolRuleThree","toolVoice"];
 function storeGet(key){
@@ -1889,7 +2094,7 @@ function renderHistory(){
   box.innerHTML = state.history.map(function(h, i){
     var when = new Date(h.t).toLocaleString([], { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" });
     return "<li><span>" + esc(when) + " · " + esc(MODE_NAMES[h.mode] || h.mode) +
-      " · " + h.score + " human · " + esc(cleanSymbols(h.original).slice(0, 60)) + "</span>" +
+      " · " + h.score + " estimate · " + esc(cleanSymbols(h.original).slice(0, 60)) + "</span>" +
       '<button class="linkbtn" type="button" data-hist="' + i + '">Load</button></li>';
   }).join("");
 }
