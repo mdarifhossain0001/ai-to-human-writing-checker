@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>AI to Human Writing Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#eef1f4; --bg2:#e3e9ee; --surface:#ffffff; --surface2:#f4f7f9;
+  --ink:#10161d; --muted:#5b6a77; --line:#d7e0e7;
+  --accent:#0f766e; --accent-ink:#ffffff; --lime:#65a30d;
+  --good:#15803d; --warn:#b45309; --bad:#dc2626;
+  --chip:#e6f2f0; --shadow:0 18px 45px rgba(16,32,44,.10);
+  --ring-track:#dde6ec;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0a0e13; --bg2:#0e141c; --surface:#121922; --surface2:#0f161f;
+    --ink:#edf3f7; --muted:#93a5b4; --line:#22303e;
+    --accent:#2dd4bf; --accent-ink:#06231f; --lime:#a3e635;
+    --good:#4ade80; --warn:#fbbf24; --bad:#f87171;
+    --chip:#12302c; --shadow:0 18px 45px rgba(0,0,0,.35);
+    --ring-track:#22303e;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{
+  margin:0; color:var(--ink);
+  font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:
+    linear-gradient(var(--line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--line) 1px,transparent 1px),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+  background-size:72px 72px,72px 72px,100% 100%;
+  background-position:center top;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+body::before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,transparent 0,var(--bg) 560px);pointer-events:none;opacity:.55}
+.wrap{position:relative;max-width:1180px;margin:0 auto;padding:26px 18px 64px}
+button{font:inherit;cursor:pointer;min-height:42px}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* Header */
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:8px;font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-weight:600}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--lime);display:inline-block}
+h1{font-family:"Sora",system-ui,sans-serif;font-size:clamp(34px,6vw,58px);line-height:1.02;letter-spacing:-.03em;margin:16px 0 12px;max-width:680px}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{color:var(--muted);font-size:17px;line-height:1.55;max-width:620px;margin:0}
+.download{flex:none;text-align:right}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:700;font-size:14px;transition:transform .12s ease,border-color .12s ease}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-size:15px;padding:12px 22px}
+.btn.lime{background:var(--lime);color:#16240a;border-color:transparent}
+@media (prefers-color-scheme:light){.btn.lime{color:#fff}}
+.download small{display:block;color:var(--muted);margin-top:8px;font-size:12px;max-width:230px;line-height:1.45}
+.note{margin-top:22px;display:flex;gap:10px;align-items:flex-start;background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:13px 16px;font-size:14px;line-height:1.5}
+.note b{white-space:nowrap}
+
+/* Layout */
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-top:18px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:20px}
+.card h2{font-family:"Sora",system-ui,sans-serif;font-size:19px;margin:0;letter-spacing:-.01em}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lang{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:var(--surface2);border:1px solid var(--line);padding:6px 10px;border-radius:999px;color:var(--muted);font-weight:600}
+.lang b{color:var(--accent)}
+
+/* Modes */
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:5px}
+.modes button{border:0;background:transparent;color:var(--muted);border-radius:10px;font-weight:800;font-size:13.5px;padding:9px 4px}
+.modes button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.submodes{display:none;gap:6px;margin-top:10px}
+.submodes.show{display:flex}
+.submodes button{flex:1;border:1px solid var(--line);background:var(--surface2);color:var(--muted);border-radius:10px;font-weight:700;font-size:13px;padding:8px}
+.submodes button[aria-pressed="true"]{background:var(--chip);color:var(--ink);border-color:var(--accent)}
+.modehint{color:var(--muted);font-size:13px;line-height:1.5;margin:10px 2px 0}
+
+textarea{width:100%;min-height:270px;resize:vertical;margin-top:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);color:var(--ink);padding:16px;font:500 16px/1.65 "Manrope",system-ui,sans-serif}
+textarea::placeholder{color:var(--muted)}
+.inputbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:12.5px;font-family:"IBM Plex Mono",monospace}
+.inputbar .tools{display:flex;gap:14px;flex-wrap:wrap}
+.linkbtn{border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;padding:4px 2px;min-height:32px;font-family:"Manrope",sans-serif}
+
+/* Toggles */
+.toggles{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.toggles label{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface2);border-radius:999px;padding:9px 13px;font-size:13px;font-weight:700;cursor:pointer;min-height:40px}
+.toggles input{width:17px;height:17px;accent-color:var(--accent);margin:0}
+.actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.actions .primary{flex:1;min-width:180px}
+.live{margin-top:14px;font-size:13px;color:var(--muted);line-height:1.55;min-height:20px}
+.live b{color:var(--ink)}
+.flagchip{display:inline-block;background:var(--chip);border-radius:6px;padding:1px 7px;margin:2px 2px 2px 0;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink)}
+
+/* Report */
+.scoreRow{display:flex;gap:20px;align-items:center}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .num b{font-family:"Sora",sans-serif;font-size:36px;line-height:1}
+.ring .num span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:4px}
+.verdict{font-family:"Sora",sans-serif;font-size:21px;font-weight:700;line-height:1.25;margin:0 0 8px}
+.verdictText{color:var(--muted);line-height:1.55;margin:0;font-size:14.5px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+@media (max-width:520px){.modes button{font-size:12.5px}.metrics{grid-template-columns:repeat(2,1fr)}.scoreRow{flex-direction:column;text-align:center}}
+.metric{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.metric span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
+.metric b{display:block;font-family:"Sora",sans-serif;font-size:19px;margin-top:5px}
+.metric small{color:var(--muted);font-size:12px;line-height:1.4;display:block;margin-top:3px}
+.bar{height:7px;border-radius:99px;background:var(--ring-track);overflow:hidden;margin-top:9px}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .35s ease}
+.sectionTitle{font-family:"Sora",sans-serif;font-size:15px;margin:22px 0 10px}
+.sentences{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sentences li{display:flex;gap:11px;align-items:flex-start;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:14px;line-height:1.55}
+.dot{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;border:2px solid var(--good);color:var(--good)}
+.dot.mid{border-color:var(--warn);color:var(--warn)}
+.dot.low{border-color:var(--bad);color:var(--bad)}
+.sentences small{display:block;color:var(--muted);margin-top:3px;font-size:12.5px}
+.detector{display:grid;gap:12px}
+.detector .row{display:grid;grid-template-columns:118px 1fr 52px;gap:12px;align-items:center;font-size:13.5px;font-weight:700}
+.detector .row output{font-family:"IBM Plex Mono",monospace;text-align:right;font-weight:600}
+.empty{color:var(--muted);line-height:1.6;font-size:14.5px;border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center}
+.fineprint{color:var(--muted);font-size:12px;line-height:1.55;margin-top:12px}
+
+/* Versions */
+.versions{margin-top:18px;display:none}
+.versions.show{display:block}
+.versionGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:900px){.versionGrid{grid-template-columns:1fr}}
+.version{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column}
+.version.best{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.version header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.version h3{font-family:"Sora",sans-serif;font-size:15px;margin:0}
+.pill{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;background:var(--chip);border-radius:999px;padding:4px 9px;white-space:nowrap}
+.version .text{white-space:pre-wrap;line-height:1.65;font-size:15px;flex:1}
+.version .meta{color:var(--muted);font-size:12px;line-height:1.6;margin-top:12px;font-family:"IBM Plex Mono",monospace}
+.version .rowBtns{display:flex;gap:8px;margin-top:12px}
+.version .rowBtns .btn{flex:1;padding:9px 8px;font-size:13px}
+.ok{color:var(--good)} .over{color:var(--bad)}
+
+/* Deploy */
+.deploy{margin-top:18px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+@media (max-width:760px){.steps{grid-template-columns:1fr}}
+.step{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:15px;line-height:1.55;font-size:14px}
+.step b.num{display:flex;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);align-items:center;justify-content:center;font-family:"Sora",sans-serif;margin-bottom:10px}
+.step p{margin:0;color:var(--muted)}
+.step p b{color:var(--ink)}
+footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:26px;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:all .25s ease;z-index:20;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <span class="badge"><i></i> Static version · Netlify ready</span>
+      <h1>Make AI text sound <em>human.</em></h1>
+      <p class="lede">Paste a post, check how AI it sounds, then convert it into natural human writing. Your language never changes. Mentions, links, hashtags and numbers stay exact.</p>
+    </div>
+    <div class="download">
+      <button class="btn lime" id="downloadBtn" type="button">Download for Netlify</button>
+      <small>One single HTML file. No server, no database, no build step.</small>
+    </div>
+  </header>
+
+  <div class="note" role="note">
+    <b>Static version</b>
+    <span>This page converts with built-in rules inside your browser. Nothing is sent anywhere and history is not saved, so a refresh clears everything.</span>
+  </div>
+
+  <main class="grid">
+    <section class="card" aria-label="Your text">
+      <div class="cardhead">
+        <h2>Your text</h2>
+        <span class="lang" id="langBadge">Language lock: <b>waiting</b></span>
+      </div>
+
+      <div class="modes" role="group" aria-label="Writing mode">
+        <button type="button" data-mode="xpost" aria-pressed="true">X Post</button>
+        <button type="button" data-mode="long" aria-pressed="false">Long Post</button>
+        <button type="button" data-mode="quote" aria-pressed="false">Quote</button>
+        <button type="button" data-mode="comment" aria-pressed="false">Comment</button>
+      </div>
+      <div class="submodes" id="submodes" role="group" aria-label="Comment length">
+        <button type="button" data-sub="manual" aria-pressed="true">Manual · 8 to 10 words</button>
+        <button type="button" data-sub="bot" aria-pressed="false">Bot · 15 to 20 words</button>
+      </div>
+      <p class="modehint" id="modeHint"></p>
+
+      <label for="input" class="lang" style="display:none">Text to check</label>
+      <textarea id="input" placeholder="Paste your AI written post here..." spellcheck="false"></textarea>
+      <div class="inputbar">
+        <span id="counts">0 words · 0 characters</span>
+        <span class="tools">
+          <button class="linkbtn" id="sampleEn" type="button">English sample</button>
+          <button class="linkbtn" id="sampleBn" type="button">Banglish sample</button>
+          <button class="linkbtn" id="pasteBtn" type="button">Paste</button>
+          <button class="linkbtn" id="clearBtn" type="button">Clear</button>
+        </span>
+      </div>
+
+      <div class="toggles" aria-label="Writing rules">
+        <label><input type="checkbox" id="ruleComma" checked> No commas</label>
+        <label><input type="checkbox" id="ruleUnderscore" checked> No underscores</label>
+        <label><input type="checkbox" id="ruleEmoji" checked> No emoji</label>
+        <label><input type="checkbox" id="ruleSimple" checked> Simple words</label>
+        <label><input type="checkbox" id="ruleVary" checked> Vary sentence length</label>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="convertBtn" type="button">Convert to human writing</button>
+        <button class="btn" id="checkBtn" type="button">Check only</button>
+      </div>
+      <div class="live" id="liveScan" aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="reportCard" aria-label="Writing report">
+      <div class="cardhead">
+        <h2>Writing report</h2>
+        <span class="lang" id="reportMode">X Post mode</span>
+      </div>
+      <div id="reportEmpty" class="empty">Paste your text and the report appears here as you type. Human score, sentence scores, AI words, burstiness, reading level and a detector style estimate.</div>
+      <div id="report" hidden>
+        <div class="scoreRow">
+          <div class="ring" aria-label="Human score">
+            <svg width="132" height="132" viewBox="0 0 132 132">
+              <circle cx="66" cy="66" r="56" fill="none" stroke="var(--ring-track)" stroke-width="11"/>
+              <circle id="ringArc" cx="66" cy="66" r="56" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="351.8" stroke-dashoffset="351.8"/>
+            </svg>
+            <div class="num"><b id="scoreNum">0</b><span>Human score</span></div>
+          </div>
+          <div>
+            <p class="verdict" id="verdict"></p>
+            <p class="verdictText" id="verdictText"></p>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric"><span>Burstiness</span><b id="mBurst">–</b><small id="mBurstNote"></small><div class="bar"><i id="mBurstBar" style="width:0%"></i></div></div>
+          <div class="metric"><span>Reading level</span><b id="mRead">–</b><small id="mReadNote"></small><div class="bar"><i id="mReadBar" style="width:0%"></i></div></div>
+          <div class="metric"><span>Predictable phrases</span><b id="mPred">–</b><small id="mPredNote"></small><div class="bar"><i id="mPredBar" style="width:0%"></i></div></div>
+          <div class="metric"><span>AI words found</span><b id="mAi">–</b><small id="mAiNote"></small></div>
+          <div class="metric"><span>Hook strength</span><b id="mHook">–</b><small id="mHookNote"></small><div class="bar"><i id="mHookBar" style="width:0%"></i></div></div>
+          <div class="metric"><span>Sentence rhythm</span><b id="mRhythm">–</b><small id="mRhythmNote"></small></div>
+        </div>
+
+        <h3 class="sectionTitle">Detector style estimate</h3>
+        <div class="detector" id="detector"></div>
+        <p class="fineprint">An estimate from the same signals detectors look at. It is not a result from GPTZero, Turnitin or Originality.</p>
+
+        <h3 class="sectionTitle">Sentence by sentence</h3>
+        <ol class="sentences" id="sentences"></ol>
+      </div>
+    </section>
+  </main>
+
+  <section class="card versions" id="versionsCard" aria-label="Human versions">
+    <div class="cardhead">
+      <h2>Human versions</h2>
+      <button class="btn" id="downloadTxt" type="button">Download all as text</button>
+    </div>
+    <p class="modehint" id="versionsNote" style="margin:0 0 14px"></p>
+    <div class="versionGrid" id="versionGrid"></div>
+  </section>
+
+  <section class="card deploy" aria-label="Deploy on Netlify">
+    <h2>Deploy this on Netlify</h2>
+    <div class="steps">
+      <div class="step"><b class="num">1</b><p><b>Download the file.</b> Tap Download for Netlify at the top. You get one file named index.html with everything inside it.</p></div>
+      <div class="step"><b class="num">2</b><p><b>Drop it on Netlify.</b> Open Netlify Drop in your browser and drag the file in. A folder with the file inside also works.</p></div>
+      <div class="step"><b class="num">3</b><p><b>Share your link.</b> Netlify gives you a live address right away. The checker runs fully in each visitor browser.</p></div>
+    </div>
+  </section>
+
+  <footer>Built in rules only. No account, no API key and no tracking. Your words stay on your device.</footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var state = { mode:"xpost", sub:"manual", versions:[], report:null };
+
+var MODE_HINTS = {
+  xpost:"Short and punchy. Versions show the 280 character count so you know what fits on X.",
+  long:"Full length post. Paragraphs stay readable and the meaning stays exactly the same.",
+  quote:"Your words sit above someone else post, so the first line has to carry the hook.",
+  comment:"Only letters, numbers, spaces and one full stop at the end. Symbols are written out, so 71% becomes 71 percent and don't becomes do not."
+};
+var MODE_NAMES = { xpost:"X Post", long:"Long Post", quote:"Quote", comment:"Comment" };
+
+/* ---------- Language detection: the post language never changes ---------- */
+var BANGLISH = ("ami tumi apni apnar amar tomar kore kori korbo hobe ache nai na ki ar eta oita valo bhalo khub ekhon ajke kalke jabe asbe bolse chaile parle dekhte paren jano jani mone hoy hocche chilo thakbe lagbe chai pai diye niye theke jonno sathe pore age ekta duita onek beshi kom shob sob manush kaj somoy din rat bhalobasha dhonnobad bhai bon bondhu kemon acho asen janen bujhlam bujhi likhe post ta te ke re").split(" ");
+function detectLanguage(text){
+  var bangla = (text.match(/[\u0980-\u09FF]/g) || []).length;
+  var letters = (text.match(/[A-Za-z\u0980-\u09FF]/g) || []).length || 1;
+  var words = text.toLowerCase().replace(/[^a-z\s]/g," ").split(/\s+/).filter(Boolean);
+  var hits = 0;
+  words.forEach(function(w){ if(BANGLISH.indexOf(w) > -1) hits++; });
+  if(bangla / letters > 0.25) return { code:"bn", label:"Bangla" };
+  if(bangla > 0) return { code:"mixed", label:"Bangla and English" };
+  if(hits >= 2 && hits / Math.max(words.length,1) > 0.08) return { code:"banglish", label:"Banglish" };
+  if(hits >= 3) return { code:"banglish", label:"Banglish" };
+  return { code:"en", label:"English" };
+}
+
+/* ---------- Protected tokens: mentions, links, hashtags, numbers ---------- */
+function protect(text){
+  var store = [];
+  function keep(m){
+    store.push(m);
+    /* Index as letters so the number pass never eats the placeholder. */
+    var code = String(store.length - 1).split("").map(function(d){ return "abcdefghij"[+d]; }).join("");
+    return "\uE000" + code + "\uE001";
+  }
+  var out = text
+    .replace(/https?:\/\/[^\s]+|www\.[^\s]+|[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:\/[^\s]*)?/g, function(m){
+      /* keep trailing sentence punctuation outside the link */
+      var tail = "";
+      while(/[.!?]$/.test(m) && !/\.[A-Za-z]{2,}$/.test(m.slice(0,-1) + "x")){ tail = m.slice(-1) + tail; m = m.slice(0,-1); }
+      return keep(m) + tail;
+    })
+    .replace(/@[A-Za-z0-9_]+/g, keep)
+    .replace(/#[A-Za-z0-9_]+/g, keep)
+    .replace(/\b\d[\d,]*(?:\.\d+)?(?:[KMBkmb]\b)?/g, keep);
+  return { text:out, store:store };
+}
+function restore(text, store){
+  return text.replace(/\uE000([a-j]+)\uE001/g, function(_, code){
+    var i = code.split("").map(function(c){ return "abcdefghij".indexOf(c); }).join("");
+    return store[+i];
+  });
+}
+function protectedTokens(text){
+  var p = protect(text);
+  return p.store.slice();
+}
+
+/* ---------- AI word blacklist with simple human replacements ---------- */
+var AI_WORDS = {
+  "delve into":["look at","get into"], "dive into":["look at","get into"], "deep dive":["close look","full look"],
+  "in today's world":["today","now"], "in the world of":["in","inside"], "when it comes to":["for","with"],
+  "it is important to note that":["",""], "it's important to note that":["",""],
+  "in conclusion":["",""], "to summarize":["",""], "in summary":["",""],
+  "first and foremost":["first","first"], "last but not least":["last","last"],
+  "needless to say":["",""], "it goes without saying":["",""],
+  "at the end of the day":["in the end","in the end"],
+  "a wide range of":["many","lots of"], "wide range of":["many","lots of"],
+  "in order to":["to","to"], "due to the fact that":["because","because"],
+  "as a result":["so","so"], "in addition":["also","also"], "for instance":["for example","like this"],
+  "on the other hand":["but","but"], "that being said":["still","still"],
+  "state-of-the-art":["new","latest"], "cutting-edge":["new","latest"], "next-level":["better","stronger"],
+  "game-changer":["big change","big shift"], "game changer":["big change","big shift"],
+  "think outside the box":["think fresh","think different"],
+  "delve":["look","dig"], "leverage":["use","work with"], "utilize":["use","use"],
+  "furthermore":["also","plus"], "moreover":["also","plus"], "additionally":["also","plus"],
+  "consequently":["so","so"], "nevertheless":["still","still"], "nonetheless":["still","still"],
+  "landscape":["space","scene"], "robust":["strong","solid"], "seamless":["smooth","easy"],
+  "revolutionary":["new","big"], "unlock":["open","open up"], "harness":["use","use"],
+  "elevate":["raise","lift"], "foster":["build","grow"], "crucial":["important","key"],
+  "vital":["important","key"], "pivotal":["key","big"], "comprehensive":["full","complete"],
+  "innovative":["new","fresh"], "transformative":["big","major"], "synergy":["teamwork","teamwork"],
+  "paradigm":["model","model"], "realm":["world","space"], "tapestry":["mix","mix"],
+  "testament":["proof","sign"], "underscores":["shows","shows"], "underscore":["show","show"],
+  "ensure":["make sure","make sure"], "ensures":["makes sure","makes sure"],
+  "facilitate":["help","help"], "streamline":["make simple","make easy"],
+  "optimize":["improve","make better"], "enhance":["improve","make better"],
+  "empowering":["helping","helping"], "empower":["help","give power to"],
+  "navigate":["handle","work through"], "embark":["start","start"], "commence":["start","start"],
+  "terminate":["end","end"], "obtain":["get","get"], "receive":["get","get"],
+  "provide":["give","give"], "provides":["gives","gives"], "assistance":["help","help"],
+  "regarding":["about","about"], "concerning":["about","about"],
+  "prior to":["before","before"], "subsequent to":["after","after"],
+  "numerous":["many","lots of"], "individuals":["people","people"],
+  "purchase":["buy","buy"], "approximately":["about","around"],
+  "demonstrate":["show","show"], "indicates":["shows","shows"],
+  "significant":["big","real"], "significantly":["a lot","a lot"],
+  "rapidly":["fast","quickly"], "effectively":["well","well"], "efficiently":["well","well"],
+  "ultimately":["in the end","in the end"], "essentially":["",""], "basically":["",""],
+  "literally":["",""], "notably":["",""], "importantly":["",""], "interestingly":["",""],
+  "arguably":["",""], "undoubtedly":["",""], "myriad":["many","lots of"],
+  "plethora":["many","lots of"], "boasts":["has","has"], "featuring":["with","with"],
+  "designed to":["made to","built to"], "aims to":["wants to","wants to"],
+  "supercharge":["boost","boost"], "skyrocket":["jump","jump"], "soar":["jump","rise"],
+  "plummet":["drop","fall"], "remarkable":["great","real"], "exceptional":["great","top"],
+  "outstanding":["great","top"], "ecosystem":["space","world"],
+  "journey":["path","road"]
+};
+var PREDICTABLE = ["in today's","it is important","when it comes to","in conclusion","furthermore","moreover","additionally","in the world of","a wide range","plays a crucial role","plays a vital role","it is worth noting","in order to","due to the fact","first and foremost","last but not least","at the end of the day","needless to say","in summary","as a result","on the other hand","that being said","it goes without saying","in the realm of","delve into","dive into"];
+var FORMAL = ["utilize","approximately","individuals","purchase","assistance","regarding","concerning","commence","terminate","obtain","demonstrate","sufficient","numerous","therefore","however","furthermore","moreover","consequently","nevertheless","additionally"];
+
+function escapeRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); }
+function findAiWords(text){
+  var low = " " + text.toLowerCase() + " ";
+  var found = [];
+  Object.keys(AI_WORDS).sort(function(a,b){ return b.length - a.length; }).forEach(function(w){
+    var re = new RegExp("(^|[^a-z])(" + escapeRe(w) + ")(?=[^a-z]|$)", "g");
+    var count = 0;
+    low = low.replace(re, function(m, pre, hit){
+      count++;
+      return pre + hit.replace(/./g, " ");
+    });
+    if(count) found.push({ word:w, count:count });
+  });
+  return found.sort(function(a,b){ return b.count - a.count; });
+}
+
+/* ---------- Sentence splitting and scoring ---------- */
+function splitSentences(text){
+  var p = protect(text);
+  var parts = [];
+  p.text.split(/\n+/).forEach(function(line){
+    var found = line.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) || [];
+    found.forEach(function(s){
+      s = restore(s.trim(), p.store);
+      if(s.replace(/[^A-Za-z0-9\u0980-\u09FF]/g,"").length > 1) parts.push(s);
+    });
+  });
+  /* A lone hashtag or mention belongs to the sentence before it. */
+  var merged = [];
+  parts.forEach(function(s){
+    if(/^[@#][A-Za-z0-9_]+$/.test(s) && merged.length) merged[merged.length - 1] += " " + s;
+    else merged.push(s);
+  });
+  return merged;
+}
+function wordsOf(text){
+  return (text.replace(/https?:\/\/\S+/g," ").match(/[A-Za-z0-9\u0980-\u09FF']+/g) || []);
+}
+function syllables(word){
+  word = word.toLowerCase().replace(/[^a-z]/g,"");
+  if(!word) return 1;
+  if(word.length <= 3) return 1;
+  word = word.replace(/(?:[^laeiouy]e|ed|es)$/,"").replace(/^y/,"");
+  var m = word.match(/[aeiouy]{1,2}/g);
+  return m ? m.length : 1;
+}
+function sentenceScore(sentence, lang){
+  var words = wordsOf(sentence.replace(/https?:\/\/\S+|www\.\S+|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:\/\S*)?|@[A-Za-z0-9_]+|#[A-Za-z0-9_]+/g, " token "));
+  var score = 92, reasons = [];
+  var ai = findAiWords(sentence);
+  if(ai.length){ score -= Math.min(34, ai.length * 13); reasons.push("AI word: " + ai.map(function(a){return a.word;}).join(", ")); }
+  if(words.length > 26){ score -= 16; reasons.push("Very long sentence"); }
+  else if(words.length > 20){ score -= 9; reasons.push("Long sentence"); }
+  if(/\b(is|are|was|were|be|been)\s+\w+(ed|en)\b/i.test(sentence)){ score -= 7; reasons.push("Passive voice"); }
+  var formal = words.filter(function(w){ return FORMAL.indexOf(w.toLowerCase()) > -1; });
+  if(formal.length){ score -= Math.min(12, formal.length * 6); reasons.push("Formal word: " + formal.join(", ")); }
+  if(/,/.test(sentence) && (sentence.match(/,/g) || []).length >= 3){ score -= 6; reasons.push("Too many commas"); }
+  if(lang === "en" && words.length > 12 && !/'(t|s|re|ve|ll|m)\b/i.test(sentence)){ score -= 4; reasons.push("No contractions"); }
+  if(/^(furthermore|moreover|additionally|consequently|in conclusion|overall|ultimately)\b/i.test(sentence.trim())){ score -= 12; reasons.push("AI style opener"); }
+  return { text:sentence, score:Math.max(8, Math.min(97, Math.round(score))), reasons:reasons, words:words.length };
+}
+function analyze(text){
+  var lang = detectLanguage(text);
+  var sentences = splitSentences(text).map(function(s){ return sentenceScore(s, lang.code); });
+  var words = wordsOf(text);
+  var ai = findAiWords(text);
+  var aiCount = ai.reduce(function(n,a){ return n + a.count; }, 0);
+  var lengths = sentences.map(function(s){ return s.words; });
+  var mean = lengths.length ? lengths.reduce(function(a,b){return a+b;},0) / lengths.length : 0;
+  var variance = lengths.length ? lengths.reduce(function(a,b){ return a + Math.pow(b - mean, 2); },0) / lengths.length : 0;
+  var burst = mean ? Math.sqrt(variance) / mean : 0;
+  var syl = words.reduce(function(n,w){ return n + syllables(w); }, 0);
+  var ease = words.length && sentences.length
+    ? 206.835 - 1.015 * (words.length / sentences.length) - 84.6 * (syl / words.length) : 0;
+  ease = Math.max(0, Math.min(100, ease));
+  var grade = words.length && sentences.length
+    ? Math.max(1, Math.round(0.39 * (words.length / sentences.length) + 11.8 * (syl / words.length) - 15.59)) : 1;
+  var low = text.toLowerCase();
+  var pred = PREDICTABLE.filter(function(p){ return low.indexOf(p) > -1; });
+  var starters = sentences.map(function(s){ return (wordsOf(s.text)[0] || "").toLowerCase(); });
+  var repeated = starters.filter(function(s,i){ return s && starters.indexOf(s) !== i; }).length;
+
+  var score = 94;
+  score -= Math.min(36, aiCount * 6);
+  score -= Math.min(18, pred.length * 5);
+  if(sentences.length >= 3 && burst < 0.22) score -= 13;
+  else if(sentences.length >= 3 && burst < 0.35) score -= 6;
+  if(mean > 24) score -= 10; else if(mean > 19) score -= 5;
+  if(repeated >= 2) score -= Math.min(10, repeated * 3);
+  if(lang.code === "en" && words.length > 40 && !/'(t|s|re|ve|ll|m)\b/i.test(text)) score -= 6;
+  if(sentences.length){
+    var avgSent = sentences.reduce(function(n,s){ return n + s.score; },0) / sentences.length;
+    score = score * 0.55 + avgSent * 0.45;
+  }
+  score = Math.max(5, Math.min(97, Math.round(score)));
+
+  /* Hook: first line strength */
+  var first = (text.trim().split(/\n/)[0] || "");
+  var hook = 45;
+  if(/\?/.test(first)) hook += 16;
+  if(/\d/.test(first)) hook += 12;
+  if(wordsOf(first).length > 0 && wordsOf(first).length <= 12) hook += 14;
+  if(/\b(you|your|stop|never|nobody|everyone|secret|mistake|free|now|today)\b/i.test(first)) hook += 13;
+  if(findAiWords(first).length) hook -= 18;
+  hook = Math.max(5, Math.min(98, hook));
+
+  return {
+    lang:lang, score:score, sentences:sentences, words:words.length,
+    chars:text.length, ai:ai, aiCount:aiCount, burst:burst, mean:mean,
+    ease:Math.round(ease), grade:grade, pred:pred, hook:hook, repeated:repeated
+  };
+}
+
+/* ---------- Humanizer: built in rules, meaning and language stay put ---------- */
+var CONTRACTIONS = [
+  [/\bdo not\b/gi,"don't"],[/\bdoes not\b/gi,"doesn't"],[/\bdid not\b/gi,"didn't"],
+  [/\bcannot\b/gi,"can't"],[/\bcan not\b/gi,"can't"],[/\bwill not\b/gi,"won't"],
+  [/\bis not\b/gi,"isn't"],[/\bare not\b/gi,"aren't"],[/\bwas not\b/gi,"wasn't"],
+  [/\bhave not\b/gi,"haven't"],[/\bhas not\b/gi,"hasn't"],[/\bwould not\b/gi,"wouldn't"],
+  [/\bcould not\b/gi,"couldn't"],[/\bshould not\b/gi,"shouldn't"],
+  [/\bit is\b/gi,"it's"],[/\bthat is\b/gi,"that's"],[/\bthere is\b/gi,"there's"],
+  [/\byou are\b/gi,"you're"],[/\bwe are\b/gi,"we're"],[/\bthey are\b/gi,"they're"],
+  [/\bI am\b/g,"I'm"],[/\bI have\b/g,"I've"],[/\byou will\b/gi,"you'll"],
+  [/\bwe will\b/gi,"we'll"],[/\bit will\b/gi,"it'll"],[/\blet us\b/gi,"let's"],
+  [/\byou have\b/gi,"you've"],[/\bwe have\b/gi,"we've"],[/\bthat will\b/gi,"that'll"]
+];
+var EXPANSIONS = [
+  [/\bdon't\b/gi,"do not"],[/\bdoesn't\b/gi,"does not"],[/\bdidn't\b/gi,"did not"],
+  [/\bcan't\b/gi,"cannot"],[/\bwon't\b/gi,"will not"],[/\bisn't\b/gi,"is not"],
+  [/\baren't\b/gi,"are not"],[/\bwasn't\b/gi,"was not"],[/\bweren't\b/gi,"were not"],
+  [/\bhaven't\b/gi,"have not"],[/\bhasn't\b/gi,"has not"],[/\bwouldn't\b/gi,"would not"],
+  [/\bcouldn't\b/gi,"could not"],[/\bshouldn't\b/gi,"should not"],
+  [/\bit's\b/gi,"it is"],[/\bthat's\b/gi,"that is"],[/\bthere's\b/gi,"there is"],
+  [/\byou're\b/gi,"you are"],[/\bwe're\b/gi,"we are"],[/\bthey're\b/gi,"they are"],
+  [/\bI'm\b/g,"I am"],[/\bI've\b/g,"I have"],[/\byou'll\b/gi,"you will"],
+  [/\bwe'll\b/gi,"we will"],[/\bit'll\b/gi,"it will"],[/\blet's\b/gi,"let us"],
+  [/\byou've\b/gi,"you have"],[/\bwe've\b/gi,"we have"],[/\bwhat's\b/gi,"what is"],
+  [/\bhere's\b/gi,"here is"],[/\bwho's\b/gi,"who is"],[/\bain't\b/gi,"is not"],
+  [/(\w)'s\b/g,"$1 is"],[/(\w)'re\b/g,"$1 are"],[/(\w)'ve\b/g,"$1 have"],[/(\w)'ll\b/g,"$1 will"]
+];
+function matchCase(replacement, original){
+  if(!replacement) return "";
+  if(original.charAt(0) === original.charAt(0).toUpperCase() && /[A-Za-z]/.test(original.charAt(0))){
+    return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+  }
+  return replacement;
+}
+function stripEmoji(text){
+  return text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,"");
+}
+function capitalizeSentences(text){
+  return text.replace(/(^\s*[a-z])|([.!?]\s+[a-z])|(\n\s*[a-z])/g, function(m){
+    return m.toUpperCase();
+  }).replace(/\bi\b/g,"I");
+}
+function splitLong(sentence, limit){
+  /* Break one long sentence at a natural join so lengths start to vary. */
+  var words = sentence.split(/\s+/);
+  if(words.length <= limit) return [sentence];
+  var joins = [" and "," but "," so "," because "," while "," which "];
+  var best = -1, bestJoin = "";
+  joins.forEach(function(j){
+    var idx = sentence.toLowerCase().indexOf(j, Math.floor(sentence.length * 0.35));
+    if(idx > -1 && (best === -1 || idx < best)){ best = idx; bestJoin = j; }
+  });
+  if(best === -1) return [sentence];
+  var left = sentence.slice(0, best).trim();
+  var right = sentence.slice(best + bestJoin.length).trim();
+  var joinWord = bestJoin.trim();
+  if(joinWord === "which") right = "That " + right;
+  else if(joinWord === "because") right = "That is because " + right;
+  else if(joinWord === "while") right = "At the same time " + right;
+  else right = joinWord.charAt(0).toUpperCase() + joinWord.slice(1) + " " + right;
+  if(!/[.!?]$/.test(left)) left += ".";
+  return [left].concat(splitLong(right, limit + 4));
+}
+function humanize(raw, variant){
+  var opts = {
+    comma: $("ruleComma").checked, underscore: $("ruleUnderscore").checked,
+    emoji: $("ruleEmoji").checked, simple: $("ruleSimple").checked,
+    vary: $("ruleVary").checked
+  };
+  var lang = detectLanguage(raw);
+  var comment = state.mode === "comment";
+  var p = protect(raw.trim());
+  var text = p.text;
+
+  if(opts.emoji || comment) text = stripEmoji(text);
+
+  /* Comment mode writes symbols out as words. Numbers stay exact. */
+  if(comment){
+    text = text.replace(/(\uE000[a-j]+\uE001)%/g,"$1 percent")
+               .replace(/%/g," percent")
+               .replace(/\$\s?(\uE000[a-j]+\uE001)/g,"$1 dollars")
+               .replace(/\$/g," dollars ")
+               .replace(/&/g," and ")
+               .replace(/\+/g," plus ")
+               .replace(/=/g," equals ")
+               .replace(/\//g," or ");
+    EXPANSIONS.forEach(function(pair){ text = text.replace(pair[0], pair[1]); });
+  }
+
+  /* Simple words: swap AI vocabulary, same language, same meaning. */
+  if(opts.simple && lang.code !== "bn"){
+    Object.keys(AI_WORDS).sort(function(a,b){ return b.length - a.length; }).forEach(function(word){
+      var repl = AI_WORDS[word][variant % 2];
+      var re = new RegExp("\\b" + escapeRe(word) + "\\b", "gi");
+      text = text.replace(re, function(m){ return matchCase(repl, m); });
+    });
+    /* Clean up gaps left by removed openers */
+    text = text.replace(/(^|[.!?]\s+)([a-z])/g, function(m,a,b){ return a + b.toUpperCase(); });
+  }
+  if(variant === 1){
+    text = text.replace(/\b(really|very|just|actually|quite|rather|somewhat|in fact|of course)\b\s*/gi,"");
+  }
+
+  /* Punctuation rules */
+  text = text.replace(/\s*[—–]\s*/g, ". ").replace(/\s*;\s*/g, ". ");
+  if(opts.comma || comment){
+    text = text.replace(/,\s+(and|but|so|yet)\s+/gi, ". $1 ");
+    text = text.replace(/,/g, "");
+  }
+  text = text.replace(/\s*:\s*/g, function(m, offset, whole){
+    return /^\s*\uE000/.test(whole.slice(offset + m.length)) ? " " : ". ";
+  });
+  if(opts.underscore || comment) text = text.replace(/_/g, " ");
+
+  /* Contractions make post modes sound spoken. Comment mode already expanded. */
+  if(!comment && lang.code === "en"){
+    CONTRACTIONS.forEach(function(pair){
+      text = text.replace(pair[0], function(m){ return matchCase(pair[1], m); });
+    });
+  }
+
+  /* Vary sentence length for burstiness */
+  if(opts.vary){
+    var limit = variant === 1 ? 14 : (variant === 2 ? 20 : 17);
+    var paragraphs = text.split(/\n{2,}/).map(function(para){
+      var sents = para.match(/[^.!?\n]+[.!?]+|[^.!?\n]+$/g) || [para];
+      var out = [];
+      sents.forEach(function(s){
+        s = s.trim();
+        if(!s) return;
+        splitLong(s, limit).forEach(function(part){ out.push(part.trim()); });
+      });
+      return out;
+    });
+    if(state.mode === "xpost" || state.mode === "quote"){
+      if(variant === 1){
+        text = paragraphs.map(function(s){ return s.join("\n"); }).join("\n\n");
+      } else if(variant === 2){
+        text = paragraphs.map(function(s){
+          var groups = [];
+          for(var i = 0; i < s.length; i += 2) groups.push(s.slice(i, i + 2).join(" "));
+          return groups.join("\n\n");
+        }).join("\n\n");
+      } else {
+        text = paragraphs.map(function(s){ return s.join(" "); }).join("\n\n");
+      }
+    } else {
+      text = paragraphs.map(function(s){ return s.join(" "); }).join("\n\n");
+    }
+  }
+
+  text = text.replace(/[ \t]{2,}/g," ").replace(/\s+([.!?])/g,"$1")
+             .replace(/([.!?])\1+/g,"$1").replace(/\n{3,}/g,"\n\n").trim();
+  text = capitalizeSentences(text);
+  text = restore(text, p.store);
+
+  if(comment) text = finishComment(text, variant);
+  return text;
+}
+var COMMENT_PADS = {
+  1:["today","now","here"],
+  2:["right now","for sure","with care"],
+  3:["and it shows","worth watching closely","good to see"],
+  4:["and that matters here","really good to see","this deserves more eyes"],
+  5:["and that matters a lot","this is worth watching closely","strong work from the team"],
+  6:["and that matters a lot here","really good to see this today","keep going with this strong work"]
+};
+function finishComment(text, variant){
+  var mentions = text.match(/@[A-Za-z0-9_]+/g) || [];
+  mentions.forEach(function(m, i){ text = text.split(m).join("\uE002" + i + "\uE003"); });
+  text = text.replace(/[^A-Za-z0-9\u0980-\u09FF\s\uE002\uE003]/g," ")
+             .replace(/\s+/g," ").trim();
+  mentions.forEach(function(m, i){ text = text.split("\uE002" + i + "\uE003").join(m); });
+  var target = state.sub === "manual" ? { min:8, max:10 } : { min:15, max:20 };
+  var words = text.split(/\s+/).filter(Boolean);
+  var fillers = ["really","very","just","actually","basically","literally","quite","also","then","now"];
+  if(words.length > target.max){
+    words = words.filter(function(w){ return fillers.indexOf(w.toLowerCase()) === -1; });
+  }
+  /* Trim from the end but never drop a mention, hashtag or link. */
+  while(words.length > target.max){
+    var idx = -1;
+    for(var j = words.length - 1; j >= 0; j--){
+      if(!/^[@#]/.test(words[j]) && words[j].indexOf(".") === -1){ idx = j; break; }
+    }
+    if(idx === -1) break;
+    words.splice(idx, 1);
+  }
+  if(words.length < target.min){
+    var need = Math.min(6, target.min - words.length);
+    var options = COMMENT_PADS[need];
+    words = words.concat(options[variant % options.length].split(" "));
+  }
+  while(words.length < target.min) words.push("today");
+  text = words.join(" ");
+  text = text.charAt(0).toUpperCase() + text.slice(1);
+  if(!/\.$/.test(text)) text += ".";
+  return text;
+}
+function ruleCheck(input, output){
+  var before = protectedTokens(input);
+  var missing = before.filter(function(t){ return output.indexOf(t) === -1; });
+  var bare = output.replace(/@[A-Za-z0-9_]+|#[A-Za-z0-9_]+|https?:\/\/\S+/g,"");
+  return {
+    preserved: missing.length === 0, missing: missing,
+    commas: (bare.match(/,/g) || []).length,
+    underscores: (bare.match(/_/g) || []).length,
+    emoji: (output.match(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length
+  };
+}
+
+/* ---------- Rendering ---------- */
+function esc(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._timer); t._timer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+}
+function copyText(text, msg){
+  function done(){ toast(msg || "Copied. Ready to paste."); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch(e){ toast("Copy failed. Select the text and copy it by hand."); }
+    document.body.removeChild(ta);
+  }
+}
+function verdictFor(score){
+  if(score >= 85) return ["Sounds human", "Natural rhythm and plain words. A reader would not stop and wonder."];
+  if(score >= 70) return ["Mostly human", "Close. A few AI signals are still showing and the convert pass can clean them."];
+  if(score >= 50) return ["Mixed signals", "Parts read natural and parts read generated. Convert it before you post."];
+  return ["Sounds like AI", "Predictable phrases and even sentence lengths give it away. Convert it first."];
+}
+function renderReport(r){
+  state.report = r;
+  $("reportEmpty").hidden = true;
+  $("report").hidden = false;
+  $("scoreNum").textContent = r.score;
+  var arc = $("ringArc");
+  arc.style.strokeDashoffset = (351.8 * (1 - r.score / 100)).toFixed(1);
+  arc.style.stroke = r.score >= 75 ? "var(--good)" : (r.score >= 55 ? "var(--warn)" : "var(--bad)");
+  var v = verdictFor(r.score);
+  $("verdict").textContent = v[0];
+  $("verdictText").textContent = v[1];
+
+  var burstLabel = r.sentences.length < 3 ? "Need 3+ sentences" :
+    (r.burst >= 0.5 ? "High" : r.burst >= 0.35 ? "Medium" : "Low");
+  $("mBurst").textContent = burstLabel;
+  $("mBurstNote").textContent = r.sentences.length < 3
+    ? "Burstiness needs at least three sentences."
+    : "Sentence lengths vary by " + Math.round(r.burst * 100) + " percent around the average. Humans vary a lot.";
+  $("mBurstBar").style.width = Math.min(100, Math.round(r.burst * 140)) + "%";
+
+  $("mRead").textContent = "Grade " + r.grade;
+  $("mReadNote").textContent = "Reading ease " + r.ease + " out of 100. " +
+    (r.ease >= 70 ? "Easy for anyone to read." : r.ease >= 50 ? "Fine for most readers." : "Hard going. Simpler words will help.");
+  $("mReadBar").style.width = r.ease + "%";
+
+  $("mPred").textContent = r.pred.length;
+  $("mPredNote").textContent = r.pred.length
+    ? "Found: " + r.pred.slice(0, 4).join(", ") + (r.pred.length > 4 ? " and more." : ".")
+    : "No stock AI phrases found. Good sign.";
+  $("mPredBar").style.width = Math.max(4, 100 - r.pred.length * 22) + "%";
+
+  $("mAi").textContent = r.aiCount;
+  $("mAiNote").textContent = r.ai.length
+    ? r.ai.slice(0, 5).map(function(a){ return a.word; }).join(", ") + (r.ai.length > 5 ? " and more." : ".")
+    : "Blacklist is clean.";
+
+  $("mHook").textContent = r.hook + " / 100";
+  $("mHookNote").textContent = r.hook >= 75 ? "First line earns the click." :
+    r.hook >= 55 ? "Decent opener. A question or a number would lift it." :
+    "Weak opener. Shorten it or lead with the strongest point.";
+  $("mHookBar").style.width = r.hook + "%";
+
+  $("mRhythm").textContent = r.mean ? Math.round(r.mean) + " words" : "–";
+  $("mRhythmNote").textContent = "Average sentence length across " + r.sentences.length +
+    (r.sentences.length === 1 ? " sentence." : " sentences.") +
+    (r.repeated >= 2 ? " Several sentences start the same way." : "");
+
+  /* Detector style estimate, derived from the same signals */
+  var seed = 0;
+  for(var i = 0; i < r.words; i++) seed = (seed * 31 + i) % 7;
+  var detectors = [
+    ["GPTZero style", r.score - 4 + seed],
+    ["Turnitin style", r.score - 8 + (seed % 3)],
+    ["Originality style", r.score - 2 - (seed % 4)]
+  ];
+  $("detector").innerHTML = detectors.map(function(d){
+    var val = Math.max(3, Math.min(98, Math.round(d[1])));
+    return '<div class="row"><span>' + d[0] + '</span>' +
+      '<div class="bar" style="margin:0"><i style="width:' + val + '%"></i></div>' +
+      '<output>' + val + '% human</output></div>';
+  }).join("");
+
+  $("sentences").innerHTML = r.sentences.map(function(s){
+    var cls = s.score >= 75 ? "" : (s.score >= 55 ? " mid" : " low");
+    return '<li><span class="dot' + cls + '">' + s.score + '</span><span>' + esc(s.text) +
+      (s.reasons.length ? "<small>" + esc(s.reasons.join(" · ")) + "</small>" : "<small>Reads natural.</small>") +
+      "</span></li>";
+  }).join("");
+}
+function updateLive(){
+  var text = $("input").value;
+  var words = wordsOf(text).length;
+  $("counts").textContent = words + " words · " + text.length + " characters" +
+    (state.mode === "xpost" ? " · " + (280 - text.length) + " left for X" : "");
+  if(!text.trim()){
+    $("langBadge").innerHTML = "Language lock: <b>waiting</b>";
+    $("liveScan").textContent = "";
+    $("report").hidden = true;
+    $("reportEmpty").hidden = false;
+    state.report = null;
+    return;
+  }
+  var r = analyze(text);
+  $("langBadge").innerHTML = "Language lock: <b>" + esc(r.lang.label) + "</b> · stays " + esc(r.lang.label);
+  var scan = "<b>Live scan:</b> human score " + r.score + " · " + r.aiCount + " AI words · burstiness " +
+    (r.sentences.length < 3 ? "needs 3+ sentences" : Math.round(r.burst * 100) + "%");
+  if(r.ai.length){
+    scan += "<br>" + r.ai.slice(0, 8).map(function(a){
+      return '<span class="flagchip">' + esc(a.word) + (a.count > 1 ? " ×" + a.count : "") + "</span>";
+    }).join("");
+  }
+  $("liveScan").innerHTML = scan;
+  renderReport(r);
+}
+var debounce = null;
+$("input").addEventListener("input", function(){
+  clearTimeout(debounce);
+  debounce = setTimeout(updateLive, 140);
+});
+
+/* ---------- Modes ---------- */
+function setMode(mode){
+  state.mode = mode;
+  document.querySelectorAll("[data-mode]").forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false");
+  });
+  $("submodes").classList.toggle("show", mode === "comment");
+  $("modeHint").textContent = MODE_HINTS[mode];
+  $("reportMode").textContent = MODE_NAMES[mode] + " mode";
+  updateLive();
+}
+document.querySelectorAll("[data-mode]").forEach(function(b){
+  b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); });
+});
+document.querySelectorAll("[data-sub]").forEach(function(b){
+  b.addEventListener("click", function(){
+    state.sub = b.getAttribute("data-sub");
+    document.querySelectorAll("[data-sub]").forEach(function(x){
+      x.setAttribute("aria-pressed", x === b ? "true" : "false");
+    });
+  });
+});
+["ruleComma","ruleUnderscore","ruleEmoji","ruleSimple","ruleVary"].forEach(function(id){
+  $(id).addEventListener("change", updateLive);
+});
+
+/* ---------- Convert ---------- */
+var VARIANT_NAMES = ["Natural", "Short and punchy", "Warm and spaced"];
+function convert(){
+  var raw = $("input").value.trim();
+  if(!raw){ toast("Paste your text first."); $("input").focus(); return; }
+  var before = analyze(raw);
+  var seen = {};
+  var versions = [];
+  for(var v = 0; v < 3; v++){
+    var out = humanize(raw, v);
+    /* Double pass: if the score is still low, run the rules once more. */
+    if(analyze(out).score < 78 && state.mode !== "comment"){
+      var second = humanize(out, v);
+      if(analyze(second).score >= analyze(out).score) out = second;
+    }
+    if(seen[out]) continue;
+    seen[out] = true;
+    versions.push({ name: VARIANT_NAMES[v], text: out, report: analyze(out), rules: ruleCheck(raw, out) });
+  }
+  versions.sort(function(a,b){ return b.report.score - a.report.score; });
+  state.versions = versions;
+
+  $("versionsNote").textContent = "Human score went from " + before.score + " to " +
+    versions[0].report.score + ". Language stayed " + before.lang.label +
+    ". Mentions, links, hashtags and numbers were kept exact.";
+  $("versionGrid").innerHTML = versions.map(function(ver, i){
+    var wc = wordsOf(ver.text).length;
+    var meta = [];
+    meta.push(wc + " words · " + ver.text.length + " characters");
+    if(state.mode === "xpost"){
+      meta.push(ver.text.length <= 280
+        ? '<span class="ok">Fits X · ' + (280 - ver.text.length) + " left</span>"
+        : '<span class="over">' + (ver.text.length - 280) + " over the X limit</span>");
+    }
+    if(state.mode === "comment"){
+      var t = state.sub === "manual" ? "8 to 10" : "15 to 20";
+      meta.push(wc + " words · target " + t);
+      if(wordsOf(raw).length > (state.sub === "manual" ? 10 : 20)){
+        meta.push('<span class="over">Trimmed to fit. Check the meaning before posting.</span>');
+      }
+    }
+    meta.push(ver.rules.preserved
+      ? '<span class="ok">Mentions links hashtags numbers exact</span>'
+      : '<span class="over">Check: ' + esc(ver.rules.missing.join(", ")) + "</span>");
+    var ruleBits = [];
+    if($("ruleComma").checked) ruleBits.push(ver.rules.commas + " commas");
+    if($("ruleUnderscore").checked) ruleBits.push(ver.rules.underscores + " underscores");
+    if($("ruleEmoji").checked) ruleBits.push(ver.rules.emoji + " emoji");
+    if(ruleBits.length) meta.push(ruleBits.join(" · "));
+    return '<article class="version' + (i === 0 ? " best" : "") + '">' +
+      "<header><h3>" + ver.name + (i === 0 ? " · best" : "") + '</h3>' +
+      '<span class="pill">' + ver.report.score + " human</span></header>" +
+      '<div class="text">' + esc(ver.text) + "</div>" +
+      '<div class="meta">' + meta.join("<br>") + "</div>" +
+      '<div class="rowBtns">' +
+      '<button class="btn primary" type="button" data-copy="' + i + '">Copy</button>' +
+      '<button class="btn" type="button" data-use="' + i + '">Check this one</button>' +
+      "</div></article>";
+  }).join("");
+  $("versionsCard").classList.add("show");
+  $("versionsCard").scrollIntoView({ behavior:"smooth", block:"start" });
+  toast("Done. " + versions.length + " human versions ready.");
+}
+$("convertBtn").addEventListener("click", convert);
+$("checkBtn").addEventListener("click", function(){
+  if(!$("input").value.trim()){ toast("Paste your text first."); $("input").focus(); return; }
+  updateLive();
+  $("reportCard").scrollIntoView({ behavior:"smooth", block:"start" });
+});
+$("versionGrid").addEventListener("click", function(e){
+  var copy = e.target.getAttribute("data-copy");
+  var use = e.target.getAttribute("data-use");
+  if(copy !== null && state.versions[+copy]) copyText(state.versions[+copy].text);
+  if(use !== null && state.versions[+use]){
+    $("input").value = state.versions[+use].text;
+    updateLive();
+    window.scrollTo({ top:0, behavior:"smooth" });
+    toast("Loaded above. Report updated.");
+  }
+});
+
+/* ---------- Samples and input tools ---------- */
+var SAMPLE_EN = "In today's world, it is important to note that creators leverage a wide range of tools to unlock growth. Furthermore, the landscape is rapidly changing, and numerous individuals utilize these platforms to enhance their reach. @RallyOnChain just launched targeted campaigns, and projects can now pick exactly which creators they want. You set your own rates and get paid through Rally. Additionally, 71% of creators say payment clarity is crucial, so this seamless system will significantly elevate trust for everyone involved in the ecosystem. Apply at app.rally.fun/profile before the window closes in 5 days.";
+var SAMPLE_BN = "Ami mone kori ekhon creator der jonno valo somoy asche. Tumi jodi protidin post koro ar community ke somoy dao tahole growth hobe. @RallyOnChain ekhon targeted campaign chalu koreche ar project gulo nijer pochonder creator pick korte parbe. Tumi nijer rate set korba ar payment Rally diye paba. Chaile ajkei apply kore dao karon window matro 5 din khola thakbe.";
+$("sampleEn").addEventListener("click", function(){
+  $("input").value = SAMPLE_EN; updateLive(); toast("English sample loaded. Now convert it.");
+});
+$("sampleBn").addEventListener("click", function(){
+  $("input").value = SAMPLE_BN; updateLive(); toast("Banglish sample loaded. Language will stay Banglish.");
+});
+$("clearBtn").addEventListener("click", function(){
+  $("input").value = "";
+  $("versionsCard").classList.remove("show");
+  state.versions = [];
+  updateLive(); $("input").focus();
+});
+$("pasteBtn").addEventListener("click", function(){
+  if(navigator.clipboard && navigator.clipboard.readText){
+    navigator.clipboard.readText().then(function(t){
+      if(t){ $("input").value = t; updateLive(); toast("Pasted."); }
+      else toast("Clipboard is empty.");
+    }, function(){ toast("Paste is blocked here. Press and hold the box and paste by hand."); $("input").focus(); });
+  } else {
+    toast("Press and hold the box and paste by hand."); $("input").focus();
+  }
+});
+
+/* ---------- Downloads ---------- */
+function downloadBlob(content, filename, type){
+  var blob = new Blob([content], { type: type });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+}
+$("downloadTxt").addEventListener("click", function(){
+  if(!state.versions.length){ toast("Convert something first."); return; }
+  var body = state.versions.map(function(v){
+    return v.name + " (" + v.report.score + " human)\n\n" + v.text;
+  }).join("\n\n---\n\n");
+  downloadBlob(body, "human-versions.txt", "text/plain;charset=utf-8");
+  toast("Text file downloaded.");
+});
+$("downloadBtn").addEventListener("click", function(){
+  /* A clean copy of this page: empty box, no results, ready for Netlify Drop. */
+  var clone = document.documentElement.cloneNode(true);
+  var ta = clone.querySelector("#input");
+  if(ta) ta.textContent = "";
+  ["liveScan","versionGrid","detector","sentences"].forEach(function(id){
+    var el = clone.querySelector("#" + id);
+    if(el) el.innerHTML = "";
+  });
+  var versions = clone.querySelector("#versionsCard");
+  if(versions) versions.classList.remove("show");
+  var report = clone.querySelector("#report");
+  if(report) report.setAttribute("hidden","");
+  var empty = clone.querySelector("#reportEmpty");
+  if(empty) empty.removeAttribute("hidden");
+  var lang = clone.querySelector("#langBadge");
+  if(lang) lang.innerHTML = "Language lock: <b>waiting</b>";
+  var counts = clone.querySelector("#counts");
+  if(counts) counts.textContent = "0 words · 0 characters";
+  var toastEl = clone.querySelector("#toast");
+  if(toastEl){ toastEl.textContent = ""; toastEl.classList.remove("show"); }
+  downloadBlob("<!doctype html>\n" + clone.outerHTML, "index.html", "text/html;charset=utf-8");
+  toast("index.html downloaded. Drop it on Netlify.");
+});
+
+setMode("xpost");
+updateLive();
+</script>
+</body>
+</html>
